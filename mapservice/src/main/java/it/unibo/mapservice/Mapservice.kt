@@ -32,7 +32,6 @@ class Mapservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fals
 		return { //this:ActionBasciFsm
 				state("s0") { //this:State
 					action { //it:State
-						CommUtils.outblue("$name | pronto")
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
@@ -51,8 +50,6 @@ class Mapservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fals
 				}	 
 				state("serve") { //this:State
 					action { //it:State
-						CommUtils.outblue("$name in ${currentState.stateName} | $currentMsg | ${Thread.currentThread().getName()} n=${Thread.activeCount()}")
-						 	   
 						answer("evallogistic", "logisticdone", "done(todo)"   )  
 						//genTimer( actor, state )
 					}

@@ -1,0 +1,31 @@
+System mapservice
+ModelFor Requirements: mapservice_requisiti
+
+Request evallogistic : args(R,X0,N) // D4
+Reply logisticdone : done(TODO) for evallogistic // S1 TODO
+Reply logisticfailed : failed(CAUSE) for evallogistic // D6, S2
+
+Context ctxmapservice ip [host="localhost" port=8333] // D3
+
+QActor mapservice context ctxmapservice {
+State s0 initial { } Goto waitrequest
+
+State waitrequest { 
+}
+Transition t0 
+	whenRequest evallogistic -> serve
+
+State serve { // FITTIZIO: solo protocollo
+	replyTo evallogistic with logisticdone : done(todo)
+}
+Goto waitrequest
+
+}
+
+QActor viewer context ctxmapservice {
+// VINCOLO (D3 + D5): la presentazione del grafico
+// è una responsabilità distinta dal calcolo.
+// Interazione con mapservice: TODO (analisi del problema)
+// Nodo: TODO (dopo l’interazione)
+State s0 initial { println("$name | presentazione") }
+}
