@@ -1,11 +1,11 @@
 ---
 name: Domanda al committente
 about: Un punto del requisito da chiarire
-title: "Dn · "
+title: "[Progetto] Dn · "
 labels: domanda-committente
 ---
 ## Progetto
-Nome progetto / cartella: `...`
+Nome progetto (es. xxx)
 
 ## Termine
 ## Interpretazioni
@@ -14,7 +14,6 @@ Nome progetto / cartella: `...`
 ## Domanda
 ## Impatto
 ## Collegamenti
-- Progetto: `...`
 - Requisito #1
 
 ```[cite: 1]
