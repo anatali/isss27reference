@@ -19,7 +19,8 @@ Reply   logisticfailed : failed(CAUSE)  for evallogistic   "fallimento con causa
 Context ctxmapservice ip [ host="localhost" port=8333 ]
 
 QActor mapservice context ctxmapservice {
-	State s0 initial {
+	State s0 initial { 
+		
 		println("$name | pronto") color blue
 	}
 	Goto waitrequest
@@ -37,7 +38,7 @@ QActor mapservice context ctxmapservice {
 	Goto waitrequest
 }
 
-/*
+/* 
  * Client simulato: rende eseguibile lo scenario "convergenza a un punto fisso".
  * Se il servizio non risponde entro 5 s il requisito D10 e' violato.
  */

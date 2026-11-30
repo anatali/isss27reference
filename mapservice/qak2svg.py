@@ -28,6 +28,13 @@ Simboli grafici
   Processo OS     box con angolo ripiegato, stereotipo <<OS process>>  [Runtime.exec]
   MQTT broker     box con glifo a "hub"
 
+Etichette degli archi  [Claude, Nov 2026]
+---------------------
+Un'etichetta non e' mai disegnata sopra la linea che descrive: sta a fianco della
+linea, senza coprire attori, altre etichette o altre linee; se deve allontanarsi,
+un tratto punteggiato la collega alla sua linea. La distanza fra due attori
+affiancati dello stesso contesto si allarga quanto serve a contenere l'etichetta.
+
 Colori  [Claude, Oct 2026]
 ------
 Fondi chiari (adatti alla stampa) e diversi per QActor, CodedQActor, ExternalQActor,
@@ -465,7 +472,8 @@ def build_layout(m):
         colw = [max((r[j][4] for r in rows if j < len(r)), default=0) for j in range(cols)]
         rowh = [max(b[5] for b in r) for r in rows]
         has_ev = any(m.actors[nm]['emits'] or m.actors[nm]['perceives'] for nm in names)
-        cw = sum(colw) + COL_GAP * (cols - 1) + 2 * CTX_PAD + (30 if has_ev else 0)
+        gap = label_col_gap(m, c)     # [Claude, Nov 2026] ETICHETTE FUORI DALLA LINEA
+        cw = sum(colw) + gap * (cols - 1) + 2 * CTX_PAD + (30 if has_ev else 0)
         cw = max(cw, tw('Context %s' % c, 13) + 2 * CTX_PAD, 300)
         y = top + CTX_TOP + 26          # spazio per eventuali self-loop
         for ri, r in enumerate(rows):
@@ -481,7 +489,7 @@ def build_layout(m):
                     L.nodes[cid] = (Box(kx, y + ah + CHILD_GAP_Y, kw_, kh), kind, dict(title=title, sub=sub))
                     L.children.append((nm, cid, kind))
                     kx += kw_ + 24
-                xx += colw[ci] + COL_GAP
+                xx += colw[ci] + gap
             y += rowh[ri] + (ROW_GAP + 26 if ri < len(rows) - 1 else 0)
         y += 30
         if has_ev:
@@ -582,6 +590,8 @@ class SVG:
     def __init__(self):
         self.defs, self.back, self.mid, self.front, self.labels = [], [], [], [], []
         self.label_boxes = []
+        self.segs = []        # [Claude, Nov 2026] segmenti degli archi gia' disegnati
+        self.pending_labels = []   # [Claude, Nov 2026] etichette da piazzare dopo tutte le linee
         self.colors = set()
 
     def marker(self, color):
@@ -724,26 +734,79 @@ def draw_broker(S, b, br):
     S.text(L, b.cx + 14, b.y + 57, 'eventTopic "%s"' % br[2], 10.5, 'middle', italic=True)
 
 
+LABEL_FS = 9.8          # [Claude, Nov 2026] ETICHETTE FUORI DALLA LINEA
+LABEL_GAP = 4          # distanza minima (px) fra etichetta e linea
+LABEL_MARGIN = 24      # spazio libero ai lati dell'etichetta fra due attori affiancati
+
+
+def label_size(lines):
+    """[Claude, Nov 2026] Larghezza e altezza del riquadro di un'etichetta."""
+    return max(tw(l, LABEL_FS) for l in lines) + 8, 12.5 * len(lines) + 4
+
+
+def seg_hits_box(x1, y1, x2, y2, b, pad=1.0):
+    """[Claude, Nov 2026] True se il segmento (x1,y1)-(x2,y2) attraversa il box b
+    (clipping di Liang-Barsky)."""
+    xmin, xmax, ymin, ymax = b.x - pad, b.x + b.w + pad, b.y - pad, b.y + b.h + pad
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x1 - xmin), (dx, xmax - x1), (-dy, y1 - ymin), (dy, ymax - y1)):
+        if p == 0:
+            if q < 0:
+                return False
+        else:
+            r = q / p
+            if p < 0:
+                if r > t1: return False
+                t0 = max(t0, r)
+            else:
+                if r < t0: return False
+                t1 = min(t1, r)
+    return t0 <= t1
+
+
 def place_label(S, lines, x1, y1, x2, y2, color, obstacles):
-    fs = 9.8
-    w = max(tw(l, fs) for l in lines) + 8
-    h = 12.5 * len(lines) + 4
+    """[Claude, Nov 2026] ETICHETTE FUORI DALLA LINEA.
+    L'etichetta non viene mai centrata sulla linea che descrive: si cerca un posto
+    a FIANCO della linea (prima sopra/a sinistra, poi dall'altra parte, poi via via
+    piu' lontano), che non copra attori, altre etichette o altre linee gia'
+    disegnate. Se l'etichetta finisce lontano dalla sua linea, un tratto sottile
+    punteggiato (leader) la collega al punto della linea a cui si riferisce."""
+    fs = LABEL_FS
+    w, h = label_size(lines)
     cands = [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8]
     ln = math.hypot(x2 - x1, y2 - y1) or 1
-    px, py = -(y2 - y1) / ln, (x2 - x1) / ln
-    best = None
-    for k in (0, 1, -1, 2, -2, 3, -3):
-        for t in cands:
-            d = k * (abs(px) * w + abs(py) * h) * 0.6
-            mx, my = x1 + (x2 - x1) * t + px * d, y1 + (y2 - y1) * t + py * d
-            bx = Box(mx - w / 2, my - h / 2, w, h)
-            if not any(bx.overlaps(o) for o in S.label_boxes + obstacles):
-                best = bx; break
+    px, py = -(y2 - y1) / ln, (x2 - x1) / ln          # normale alla linea
+    if py > 0 or (py == 0 and px > 0):               # prima la parte "sopra" (o a sinistra)
+        px, py = -px, -py
+    base = abs(px) * w / 2 + abs(py) * h / 2 + LABEL_GAP   # meta' ingombro lungo la normale
+    step = abs(px) * w + abs(py) * h + LABEL_GAP
+    best, anchor = None, None
+    for k in range(6):
+        for sign in (1, -1):
+            d = sign * (base + k * step)
+            for t in cands:
+                ax, ay = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+                mx, my = ax + px * d, ay + py * d
+                bx = Box(mx - w / 2, my - h / 2, w, h)
+                if any(bx.overlaps(o) for o in S.label_boxes + obstacles):
+                    continue
+                if any(seg_hits_box(*sg, bx) for sg in S.segs):
+                    continue
+                best, anchor = bx, (ax, ay, k)
+                break
+            if best: break
         if best: break
-    if best is None:
-        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        best = Box(mx - w / 2, my - h / 2, w, h)
+    if best is None:   # nessun posto libero: almeno a fianco della linea, mai sopra
+        ax, ay = (x1 + x2) / 2, (y1 + y2) / 2
+        best = Box(ax + px * base - w / 2, ay + py * base - h / 2, w, h)
+        anchor = (ax, ay, 0)
     S.label_boxes.append(best)
+    ax, ay, k = anchor
+    if k > 0:          # leader dall'etichetta alla linea
+        ex, ey = best.border(ax, ay)
+        S.labels.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.7" '
+                        'stroke-dasharray="1.5 2"/>' % (ex, ey, ax, ay, color))
     # [Claude, Oct 2026] COLORI: etichetta con fondo tenue del colore del messaggio
     S.labels.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="%s" fill-opacity="0.95" stroke="%s" stroke-width="0.6"/>'
                     % (best.x, best.y, best.w, best.h, tint(color, 0.9), color))
@@ -764,8 +827,53 @@ def draw_edge(S, b1, b2, kind, lines, offset, obstacles, diamond=False, both=Fal
     start = ' marker-start="url(#d%s)"' % mk if diamond else (' marker-start="url(#%s)"' % mk if both else '')
     S.mid.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="1.4"%s%s marker-end="url(#%s)"/>'
                  % (x1, y1, x2, y2, color, ' stroke-dasharray="%s"' % dash if dash else '', start, mk))
-    if lines:
-        place_label(S, lines, x1, y1, x2, y2, color, obstacles)
+    S.segs.append((x1, y1, x2, y2))       # [Claude, Nov 2026] ETICHETTE FUORI DALLA LINEA
+    if lines:   # l'etichetta si piazza dopo, quando tutte le linee sono note (vedi render)
+        S.pending_labels.append((lines, x1, y1, x2, y2, color))
+
+
+def edge_lines(m):
+    """[Claude, Nov 2026] Archi fra nodi e relative etichette:
+    ({(src, dst, kind): [righe]}, {attore: [righe self-loop]}).
+    Usata sia dal disegno sia dal layout (per dare spazio alle etichette)."""
+    edges, selfl = {}, {}
+
+    def add(src, dst, kind, line):
+        lst = edges.setdefault((src, dst, kind), [])
+        if line not in lst: lst.append(line)
+    for a in m.actors.values():
+        s = a['name']
+        for d, msg in a['requests']:
+            reps = [r for r, md in m.messages.items() if md['kind'] == 'Reply' and md['forr'] == msg]
+            line = msg + ('  \u2192 ' + ' | '.join(reps) if reps else '')
+            if d == s: selfl.setdefault(s, []).append(line)
+            else: add(s, d, 'request', line)
+        for d, msg in a['forwards']:
+            if d == s: selfl.setdefault(s, []).append(msg)
+            else: add(s, d, 'dispatch', msg)
+        for msg in a['autodisp']:
+            selfl.setdefault(s, []).append(msg)
+        for d, msg in a['delegates']:
+            if d in ('*current*',): continue
+            add(s, d, 'delegate', 'delegate ' + msg)
+        for res in a['observes']:
+            add(s, res, 'observe', 'observe')
+        for wid, ws in m.webservices.items():
+            if s in ws['users']:
+                add(s, wid, 'http', 'HTTP')
+    return edges, selfl
+
+
+def label_col_gap(m, ctx):
+    """[Claude, Nov 2026] ETICHETTE FUORI DALLA LINEA: distanza orizzontale fra le colonne
+    di attori di un contesto, abbastanza ampia da contenere l'etichetta piu' larga di un
+    arco fra due attori del contesto (cosi' l'etichetta sta a fianco della linea, fra i due)."""
+    edges, _ = edge_lines(m)
+    need = COL_GAP
+    for (src, dst, kind), lines in edges.items():
+        if src in m.actors and dst in m.actors and m.actors[src]['ctx'] == ctx == m.actors[dst]['ctx']:
+            need = max(need, label_size(lines)[0] + 2 * LABEL_MARGIN)
+    return need
 
 
 def render(m, with_table=True):
@@ -829,32 +937,7 @@ def render(m, with_table=True):
             S.text(S.labels, (sx + cb.cx) / 2 + 5, (pb.bottom() + cb.y) / 2 + 4, 'exec', 9.5, fill=color, italic=True)
 
     # ---------- archi tra attori
-    edges = {}   # (src,dst,kind) -> [lines]
-    def add(src, dst, kind, line):
-        lst = edges.setdefault((src, dst, kind), [])
-        if line not in lst: lst.append(line)
-    selfl = {}
-    for a in m.actors.values():
-        s = a['name']
-        for d, msg in a['requests']:
-            reps = [r for r, md in m.messages.items() if md['kind'] == 'Reply' and md['forr'] == msg]
-            line = msg + ('  \u2192 ' + ' | '.join(reps) if reps else '')
-            if d == s: selfl.setdefault(s, []).append(line)
-            else: add(s, d, 'request', line)
-        for d, msg in a['forwards']:
-            if d == s: selfl.setdefault(s, []).append(msg)
-            else: add(s, d, 'dispatch', msg)
-        for msg in a['autodisp']:
-            selfl.setdefault(s, []).append(msg)
-        for d, msg in a['delegates']:
-            if d in ('*current*',): continue
-            add(s, d, 'delegate', 'delegate ' + msg)
-        for res in a['observes']:
-            add(s, res, 'observe', 'observe')
-        for wid, ws in m.webservices.items():
-            if s in ws['users']:
-                add(s, wid, 'http', 'HTTP')
-
+    edges, selfl = edge_lines(m)   # [Claude, Nov 2026] calcolo condiviso con il layout
     done = set()
     for (src, dst, kind), lines in edges.items():
         if src not in L.nodes or dst not in L.nodes:
@@ -867,6 +950,10 @@ def render(m, with_table=True):
         if rev:
             off += 10 if src < dst else -10
         draw_edge(S, b1, b2, kind, lines, off, obstacles)
+    # [Claude, Nov 2026] ETICHETTE FUORI DALLA LINEA: prima tutte le linee, poi le etichette,
+    # cosi' nessuna etichetta copre una linea disegnata dopo di lei
+    for lines, x1, y1, x2, y2, color in S.pending_labels:
+        place_label(S, lines, x1, y1, x2, y2, color, obstacles)
 
     for s, lines in selfl.items():
         b = L.nodes[s][0]
