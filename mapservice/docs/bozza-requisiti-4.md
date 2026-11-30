@@ -1,6 +1,6 @@
 # Analisi dei Requisiti
 
-> Generato automaticamente il 2026-11-30 16:52 dalle issue con label `progetto-mapservice`.
+> Generato automaticamente il 2026-11-30 16:59 dalle issue con label `progetto-mapservice`.
 
 ## Indice delle decisioni / domande
 
@@ -72,7 +72,7 @@ Cosa riceve chi ha fatto la richiesta?
 
 #### Risposte / Commenti
 > **anatali** (2026-11-30):
-> **Assunzione di lavoro** : si decide (a). Con D9 (b) è il client a disegnare il grafico, quindi gli servono i valori.
+> **Assunzione di lavoro** : si decide (a).  
 
 #### Decisione / Assunzione consolidata
 <!-- Inserisci o fai sintetizzare qui la decisione finale per docs/requisiti.md -->
@@ -102,7 +102,6 @@ Requisito: #46
 > **anatali** (2026-11-28):
 > Interpretazione (b) : microservizio usabile da altri programmi o da persone (via browser)
 > 
-> Si chiude con la PR che aggiorna docs/requisiti.md (Closes #46), non con un commento.
 
 #### Decisione / Assunzione consolidata
 <!-- Inserisci o fai sintetizzare qui la decisione finale per docs/requisiti.md -->
@@ -290,7 +289,7 @@ Chi fornisce lo strumento per vedere il grafico?
 Nome progetto mapservice
 
 ## Termine
-Numero dei  vaòori
+Numero dei  valori
 ## Interpretazioni
 - (a) N valori (non compare x0)
 - (b) N+1 valori (punto di partenza visibile)
