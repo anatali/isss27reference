@@ -13,8 +13,8 @@ ModelFor Requirements: mapservice_requisiti
  */
 
 Request evallogistic   : args(R,X0,N)     "richiesta della traiettoria della mappa logistica per (r, x0, N)"
-Reply   logisticdone   : done(URL)      for evallogistic   "successo: indirizzo della pagina con il grafico (D6)"
-Reply   logisticfailed : failed(CAUSE)  for evallogistic   "fallimento con causa: wrongparams | unavailable | timeout (D10)"
+Reply   logisticdone   : done(TODO)     for evallogistic   "successo: payload da definire (D6) S1"
+Reply   logisticfailed : failed(CAUSE)  for evallogistic   "fallimento con causa: wrongparams | unavailable | timeout (D6)  S2"
 
 Context ctxmapservice ip [ host="localhost" port=8333 ]
 
@@ -43,7 +43,7 @@ QActor mapservice context ctxmapservice {
  */
 QActor clientsim context ctxmapservice {
 	State s0 initial {
-			[# val R = "-2.5"    #]
+			[# val R = "-2.5"    #] 
 			[# val X0 = "2.5"    #]
 			[# val N  = "0.1"    #]
 		    request mapservice -m evallogistic : args($R,$X0,$N)

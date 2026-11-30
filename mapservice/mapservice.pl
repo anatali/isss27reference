@@ -14,3 +14,4 @@ context(ctxmapservice, "localhost",  "TCP", "8333").
  static(mapservice).
   qactor( viewer, ctxmapservice, "it.unibo.viewer.Viewer").
  static(viewer).
+hidden(viewer).

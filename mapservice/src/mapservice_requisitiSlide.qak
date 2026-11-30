@@ -19,13 +19,15 @@ State serve { // FITTIZIO: solo protocollo
 	replyTo evallogistic with logisticdone : done(todo)
 }
 Goto waitrequest
-
+ 
 }
 
-QActor viewer context ctxmapservice {
+QActor viewer context ctxmapservice hidden {
 // VINCOLO (D3 + D5): la presentazione del grafico
 // è una responsabilità distinta dal calcolo.
 // Interazione con mapservice: TODO (analisi del problema)
 // Nodo: TODO (dopo l’interazione)
-State s0 initial { println("$name | presentazione") }
+State s0 initial { 
+	println("$name | presentazione")
+}
 }
