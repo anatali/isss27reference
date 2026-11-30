@@ -6,9 +6,9 @@
 Realizzare un microservizio denominato **`mapservice`** che calcoli e visualizzi il grafico della funzione iterativa nota come **mappa logistica** ($x_{n+1} = r \cdot x_n \cdot (1 - x_n)$).
 
 ## 2. Requisiti funzionali riformulati
-* **RF1 — Architettura a microservizio (rif. #48, D3):** Il sistema deve essere realizzato come componente di rete dispiegabile in modo indipendente, utilizzabile sia da altri programmi/servizi sia da utenti umani tramite browser.
-* **RF2 — Parametri per richiesta (rif. #49, D4):** I parametri necessari al calcolo devono essere forniti esplicitamente a ogni singola richiesta, evitando parametri fissi cablati nel servizio.
-* **RF3 — Generazione dei valori e numero di campioni (rif. #57, D10 e #55, D9):** Il microservizio genera la sequenza dei valori calcolati. A fronte di un parametro $N$, il servizio restituisce **$N + 1$ valori** (includendo quindi il punto iniziale $x_0$), con il vincolo $N \le N_{\max}$ (valore di $N_{\max}$ ancora da definire).
+* **RF1 — Architettura a microservizio (`Refs #48`, D3):** Il sistema deve essere realizzato come componente di rete dispiegabile in modo indipendente, utilizzabile sia da altri programmi/servizi sia da utenti umani tramite browser.
+* **RF2 — Parametri per richiesta (`Refs #49`, D4):** I parametri necessari al calcolo devono essere forniti esplicitamente a ogni singola richiesta, evitando parametri fissi cablati nel servizio.
+* **RF3 — Generazione dei valori e numero di campioni (`Refs #57`, D10 e`Refs #55`, D9):** Il microservizio genera la sequenza dei valori calcolati. A fronte di un parametro $N$, il servizio restituisce **$N + 1$ valori** (includendo quindi il punto iniziale $x_0$), con il vincolo $N \le N_{\max}$ (valore di $N_{\max}$ ancora da definire).
 * **RF4 — Contenuto della risposta (rif. #56, D2 — *Assunzione di lavoro*):** La risposta restituita dal servizio contiene direttamente i valori calcolati.
 * **RF5 — Visualizzazione lato client (rif. #55, D9 e #51, D5):** Il microservizio non esegue rendering grafico locale; la visualizzazione del grafico avviene sul dispositivo del client (tramite browser) a partire dai valori ricevuti.
 * **RF6 — Modalità di calcolo del grafico (rif. #52, D6):** Il grafico viene costruito a calcolo completato (opzione principale); resta aperta per sviluppi futuri la possibilità di aggiornamento incrementale o guidato (avvio/arresto).
