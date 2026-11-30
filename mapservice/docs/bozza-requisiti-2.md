@@ -1,6 +1,6 @@
 # Analisi dei Requisiti
 
-> Generato automaticamente il 2026-11-30 16:07 dalle issue con label `progetto-mapservice`.
+> Generato automaticamente il 2026-11-30 16:14 dalle issue con label `progetto-mapservice`.
 
 ## Indice delle decisioni / domande
 
@@ -15,6 +15,7 @@
 | D7 | [mapservice] D7 · errori e tempi | OPEN | [#54](https://github.com/anatali/isss27reference/issues/54) |
 | D8 | [mapservice] D8 · correttezza | OPEN | [#53](https://github.com/anatali/isss27reference/issues/53) |
 | D9 | [mapservic] D9 · Vedere il grafico | OPEN | [#55](https://github.com/anatali/isss27reference/issues/55) |
+| D10 | [mapservice] D10 · Quanto valor? | OPEN | [#57](https://github.com/anatali/isss27reference/issues/57) |
 | - | mapservice - testo del committente | OPEN | [#46](https://github.com/anatali/isss27reference/issues/46) |
 
 ---
@@ -282,6 +283,32 @@ Chi fornisce lo strumento per vedere il grafico?
 #### Risposte / Commenti
 > **anatali** (2026-11-29):
 > Si sceglie (b)
+
+#### Decisione / Assunzione consolidata
+<!-- Inserisci o fai sintetizzare qui la decisione finale per docs/requisiti.md -->
+
+---
+
+### [mapservice] D10 · Quanto valor? (#57)
+- **Stato:** OPEN
+- **Link:** https://github.com/anatali/isss27reference/issues/57
+
+#### Testo della domanda
+## Progetto
+Nome progetto mapservice
+
+## Termine
+## Interpretazioni
+- (a) N valori (non compare x0)
+- (b) N+1 valori (punto di partenza visibile)
+## Domanda
+Quanti valori: N o N+1?
+## Collegamenti
+- Requisito #46
+
+#### Risposte / Commenti
+> **anatali** (2026-11-30):
+> Vogliamo N+1 valori, con N <= NMAX,` con NMAX da definire
 
 #### Decisione / Assunzione consolidata
 <!-- Inserisci o fai sintetizzare qui la decisione finale per docs/requisiti.md -->
