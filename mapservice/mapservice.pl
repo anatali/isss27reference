@@ -2,18 +2,23 @@
 % mapservice description   
 %====================================================================================
 system(mapservice).   %%[Claude, Nov 2026] CONTEXT INFO
-request( evallogistic, args(R,X0,N) ). %richiesta della traiettoria della mappa logistica per (r, x0, N)
-reply( logisticdone, done(TODO) ). %%for evallogistic | successo: payload da definire (D6) S1
-reply( logisticfailed, failed(CAUSE) ). %%for evallogistic | fallimento con causa: wrongparams | unavailable | timeout (D6)  S2
+request( evallogistic, args(R,X0,N) ). %parametri forniti a ogni richiesta (D4)
+reply( logisticdone, done(V) ). %%for evallogistic | V = [x0,...,xN], 2 decimali (D2 a, D10, Q6)
+reply( logisticfailed, failed(CAUSE) ). %%for evallogistic | CAUSE = malformed | wrongr | wrongx0 | wrongn (D7, D11, Q4)
+request( calc, calc(R,X0,N,K) ). %interna: mapservice -> mapcalculator, K = numero della richiesta
+reply( calcdone, calcdone(V,K) ).  %%for calc
 %%--- CONTEXT INFO: msgdoc/2 replyfor/2 internalmsg/1
-msgdoc( evallogistic, 'richiesta della traiettoria della mappa logistica per (r, x0, N)' ).
+msgdoc( evallogistic, 'parametri forniti a ogni richiesta (D4)' ).
 replyfor( logisticdone, evallogistic ).
-msgdoc( logisticdone, 'successo: payload da definire (D6) S1' ).
+msgdoc( logisticdone, 'V = [x0,...,xN], 2 decimali (D2 a, D10, Q6)' ).
 replyfor( logisticfailed, evallogistic ).
-msgdoc( logisticfailed, 'fallimento con causa: wrongparams | unavailable | timeout (D6)  S2' ).
+msgdoc( logisticfailed, 'CAUSE = malformed | wrongr | wrongx0 | wrongn (D7, D11, Q4)' ).
+msgdoc( calc, 'interna: mapservice -> mapcalculator, K = numero della richiesta' ).
+replyfor( calcdone, calc ).
 %====================================================================================
 context(ctxmapservice, "localhost",  "TCP", "8333").
  qactor( mapservice, ctxmapservice, "it.unibo.mapservice.Mapservice").
  static(mapservice).
-  qactor( clientsim, ctxmapservice, "it.unibo.clientsim.Clientsim").
- static(clientsim).
+  qactor( mapcalculator, ctxmapservice, "it.unibo.mapcalculator.Mapcalculator").
+ static(mapcalculator).
+hidden(mapcalculator).

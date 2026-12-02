@@ -32,9 +32,9 @@ class Clientsim ( name: String, scope: CoroutineScope, isconfined: Boolean=false
 		return { //this:ActionBasciFsm
 				state("s0") { //this:State
 					action { //it:State
-						 val R = "-2.5"     
-						 val X0 = "2.5"     
-						 val N  = "0.1"     
+						 val R = "2.0"
+								   val X0 = "0.7"
+								   val N  = "8"  
 						request("evallogistic", "args($R,$X0,$N)" ,"mapservice" )  
 						//genTimer( actor, state )
 					}
@@ -69,7 +69,7 @@ class Clientsim ( name: String, scope: CoroutineScope, isconfined: Boolean=false
 				}	 
 				state("noanswer") { //this:State
 					action { //it:State
-						CommUtils.outred("$name | nessuna risposta: D10 violato")
+						CommUtils.outred("$name | nessuna risposta entro T: RNF1 violato")
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002

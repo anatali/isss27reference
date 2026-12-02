@@ -1,22 +1,19 @@
 package domain;
 
-import java.util.Arrays;
+import java.util.List;
 
-/** R3 · Traiettoria x_0 ... x_n: esattamente n+1 valori (D7). */
-public record Trajectory(LogisticRequest req, double[] values) {
+/**
+ * Glossario come codice (Sprint0, slide 32): la traiettoria restituita al client.
+ * N+1 valori, da x0 a xN (D10); sono nella risposta (D2 (a), assunzione).
+ * Che i valori siano CORRETTI (D8) non e' verificato qui: richiede l'analisi del dominio.
+ */
+public record Trajectory(LogisticParams p, List<Double> xs) {
 
     public Trajectory {
-        if (req == null || values == null) throw new IllegalArgumentException("req e values obbligatori");
-        if (values.length != req.n() + 1)
-            throw new IllegalArgumentException("attesi " + (req.n() + 1) + " valori, trovati " + values.length);
-        values = values.clone();                     // il record resta immutabile
+        if (p == null || xs == null)
+            throw new IllegalArgumentException("p e xs obbligatori");
+        if (xs.size() != p.n() + 1)
+            throw new IllegalArgumentException("N+1: D10, attesi " + (p.n() + 1) + " valori, ricevuti " + xs.size());
+        xs = List.copyOf(xs);   // il record resta immutabile
     }
-
-    @Override public double[] values() { return values.clone(); }
-
-    @Override public boolean equals(Object o) {
-        return o instanceof Trajectory t && req.equals(t.req) && Arrays.equals(values, t.values);
-    }
-    @Override public int hashCode() { return 31 * req.hashCode() + Arrays.hashCode(values); }
-    @Override public String toString() { return "Trajectory[" + req + ", " + values.length + " valori]"; }
 }

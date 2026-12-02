@@ -34,7 +34,7 @@ I rossi sono l'informazione voluta. Il task Gradle 'acceptanceTest' li esegue
 senza far fallire la build (ignoreFailures); il task 'test' li esclude.
 ================================================================================
 */
-public class MapserviceAcceptanceTest {
+public class MapserviceAcceptanceTestOld {
 
     static final String HOST = "localhost", PORT = "8333";     // Context dichiarato nel modello
     static Interaction conn;

@@ -33,7 +33,7 @@ import unibo.basicomm23.msg.ProtocolType;
 import unibo.basicomm23.utils.CommUtils;
 import unibo.basicomm23.utils.ConnectionFactory;
 
-public class TestMapserviceContract {
+public class TestMapserviceContractOld {
 
     static final String HOST = "localhost";   // dal Context del modello
     static final String PORT = "8333";        // dal Context del modello

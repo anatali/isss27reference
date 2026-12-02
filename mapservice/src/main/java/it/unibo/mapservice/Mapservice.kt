@@ -29,6 +29,12 @@ class Mapservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fals
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
 		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		 var K     = 0          // numero della richiesta corrente (Q10)
+			   var R     = ""
+			   var X0    = ""
+			   var N     = ""
+			   var Cause = ""
+			   var Done  = false
 		return { //this:ActionBasciFsm
 				state("s0") { //this:State
 					action { //it:State
@@ -42,18 +48,100 @@ class Mapservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fals
 				}	 
 				state("waitrequest") { //this:State
 					action { //it:State
+						updateResourceRep( "mapservice(waiting)"  
+						)
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
-					 transition(edgeName="t00",targetState="serve",cond=whenRequest("evallogistic"))
+					 transition(edgeName="t00",targetState="check",cond=whenRequest("evallogistic"))
 				}	 
-				state("serve") { //this:State
+				state("check") { //this:State
 					action { //it:State
-						CommUtils.outblue("$name in ${currentState.stateName} | $currentMsg | ${Thread.currentThread().getName()} n=${Thread.activeCount()}")
-						 	   
-						answer("evallogistic", "logisticdone", "done(todo)"   )  
+						   if( currentMsg.msgId( )== "evallogistic" && checkMsgContent( Term.createTerm("args(R,X0,N)"), Term.createTerm("args(A,B,C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								 K = K + 1
+											   R = payloadArg(0); X0 = payloadArg(1); N = payloadArg(2)
+											   Cause = service.Codec.check(R, X0, N)      // "" se valida (Q4)
+											   Done  = false
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="doEval", cond=doswitchGuarded({ Cause.isEmpty()  
+					}) )
+					transition( edgeName="goto",targetState="refuse", cond=doswitchGuarded({! ( Cause.isEmpty()  
+					) }) )
+				}	 
+				state("refuse") { //this:State
+					action { //it:State
+						updateResourceRep( "mapservice(failed($K,$Cause))"  
+						)
+						answer("evallogistic", "logisticfailed", "failed($Cause)"   )  
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="waitrequest", cond=doswitch() )
+				}	 
+				state("doEval") { //this:State
+					action { //it:State
+						updateResourceRep( "mapservice(computing($K))"  
+						)
+						request("calc", "calc($R,$X0,$N,$K)" ,"mapcalculator" )  
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+				 	 		stateTimer = TimerActor("timer_doEval", 
+				 	 					  scope, context!!, "local_tout_"+name+"_doEval", 3000.toLong(), name )  //OCT2023; Nov2026: owner=name
+					}	 	 
+					 transition(edgeName="t11",targetState="toolate",cond=whenTimeout("local_tout_"+name+"_doEval"))   
+					transition(edgeName="t12",targetState="answer",cond=whenReply("calcdone"))
+				}	 
+				state("answer") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "calcdone" && checkMsgContent( Term.createTerm("calcdone(V,K)"), Term.createTerm("calcdone(V,J)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								 val Vals = payloadArg(0)
+											   Done = ( payloadArg(1).toInt() == K )  
+								if(  Done  
+								 ){updateResourceRep( "mapservice(done($K))"  
+								)
+								answer("evallogistic", "logisticdone", "done($Vals)"   )  
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="waitrequest", cond=doswitchGuarded({ Done  
+					}) )
+					transition( edgeName="goto",targetState="waitcalc", cond=doswitchGuarded({! ( Done  
+					) }) )
+				}	 
+				state("waitcalc") { //this:State
+					action { //it:State
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+				 	 		stateTimer = TimerActor("timer_waitcalc", 
+				 	 					  scope, context!!, "local_tout_"+name+"_waitcalc", 3000.toLong(), name )  //OCT2023; Nov2026: owner=name
+					}	 	 
+					 transition(edgeName="t23",targetState="toolate",cond=whenTimeout("local_tout_"+name+"_waitcalc"))   
+					transition(edgeName="t24",targetState="answer",cond=whenReply("calcdone"))
+				}	 
+				state("toolate") { //this:State
+					action { //it:State
+						CommUtils.outred("$name | richiesta $K: calcolo oltre TMAX, nessuna risposta (Q9)")
+						updateResourceRep( "mapservice(toolate($K))"  
+						)
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002

@@ -1,0 +1,132 @@
+System mapservice
+ModelFor Project: mapservice_project
+
+/*
+ * Sprint1 · Modello di PROGETTO (bozza)
+ * --------------------------------------------------------------------------
+ * Evoluzione MONOTONA di mapservice_sprint1.qak (ModelFor Analysis):
+ * il contratto verso i client resta lo stesso; si aggiungono le decisioni.
+ * Per attivarlo: rinominare in .qak e mapservice_sprint1.qak in .qaktt.
+ *
+ *  Q4  cause di fallimento distinte: malformed | wrongr | wrongx0 | wrongn
+ *  Q5  N_MAX = 100 (domain.LogisticParams)
+ *  Q6  valori arrotondati a 2 decimali nella risposta (service.Codec)
+ *  Q2  richieste servite una alla volta (coda di mapservice)
+ *  Q9  il calcolo e' delegato all'attore hidden mapcalculator: se non
+ *      risponde entro TMAX, mapservice NON invia una risposta tardiva
+ *  Q10 ogni richiesta e' nuova: numerata con K; una risposta interna con
+ *      un numero diverso dal corrente (arrivata dopo un toolate) e' ignorata
+ *  Osservabilita': mapservice e mapcalculator pubblicano il loro stato
+ *      con updateResource (osservabile via CoAP / WS)
+ *  Protocolli: il Context accetta la stessa richiesta via TCP, CoAP, WS
+ *      (MQTT con broker e +mqtt): il modello non cambia.
+ */
+
+Request evallogistic   : args(R,X0,N)     "parametri forniti a ogni richiesta (D4)"
+Reply   logisticdone   : done(V)        for evallogistic  "V = [x0,...,xN], 2 decimali (D2 a, D10, Q6)"
+Reply   logisticfailed : failed(CAUSE)  for evallogistic  "CAUSE = malformed | wrongr | wrongx0 | wrongn (D7, D11, Q4)"
+
+Request calc           : calc(R,X0,N,K)  "interna: mapservice -> mapcalculator, K = numero della richiesta"
+Reply   calcdone       : calcdone(V,K)  for calc
+
+Context ctxmapservice ip [ host="localhost" port=8333 ]
+
+QActor mapservice context ctxmapservice {
+	[# var K     = 0          // numero della richiesta corrente (Q10)
+	   var R     = ""
+	   var X0    = ""
+	   var N     = ""
+	   var Cause = ""
+	   var Done  = false
+	#]
+	State s0 initial {
+		// NON discardMsg On: scarterebbe anche le richieste dei client arrivate
+		// durante un calcolo, che devono invece restare in coda (Q2)
+		println("$name | pronto") color blue
+		
+		//delegate evallogistic to mapcalculator   //solo per ricordare la parola chiave
+ 	}
+	Goto waitrequest
+
+	State waitrequest {
+		updateResource [# "mapservice(waiting)" #]
+	}
+	Transition t0
+		whenRequest evallogistic -> check
+
+	State check {
+		onMsg( evallogistic : args(A,B,C) ) {
+			[# K = K + 1
+			   R = payloadArg(0); X0 = payloadArg(1); N = payloadArg(2)
+			   Cause = service.Codec.check(R, X0, N)      // "" se valida (Q4)
+			   Done  = false
+			#]
+		}
+	}
+	Goto doEval if [# Cause.isEmpty() #] else refuse
+
+	State refuse {
+		updateResource [# "mapservice(failed($K,$Cause))" #]
+		replyTo evallogistic with logisticfailed : failed($Cause)
+	}
+	Goto waitrequest
+
+	State doEval {
+		updateResource [# "mapservice(computing($K))" #]
+		request mapcalculator -m calc : calc($R,$X0,$N,$K)
+		
+		//delegateCurrentMsgTo mapcalculator   //mapcalculator dovrebbe essere dynmamiconly
+	}
+	Transition t1
+		whenTime  3000      -> toolate                  // TMAX provvisorio (D7)
+		whenReply calcdone  -> answer
+
+	State answer {
+		onMsg( calcdone : calcdone(V,J) ) {
+			[# val Vals = payloadArg(0)
+			   Done = ( payloadArg(1).toInt() == K ) #]  // Q10: solo la risposta della richiesta corrente
+			if [# Done #] {
+				updateResource [# "mapservice(done($K))" #]
+				replyTo evallogistic with logisticdone : done($Vals)
+			}
+		}
+	}
+	Goto waitrequest if [# Done #] else waitcalc
+
+	State waitcalc { }                                  // e' arrivata una risposta vecchia: si attende ancora
+	Transition t2
+		whenTime  3000      -> toolate
+		whenReply calcdone  -> answer
+
+	State toolate {
+		println("$name | richiesta $K: calcolo oltre TMAX, nessuna risposta (Q9)") color red
+		updateResource [# "mapservice(toolate($K))" #]
+	}
+	Goto waitrequest
+}
+
+/*
+ * Attore nascosto: riceve richieste solo da attori del suo Context.
+ * Esiste per rendere esprimibile nel modello il vincolo di tempo (Q9):
+ * una chiamata di metodo non si puo' interrompere, un'attesa con whenTime si'.
+ */
+QActor mapcalculator context ctxmapservice hidden {
+	State s0 initial {
+		updateResource [# "mapcalculator(ready)" #]
+	}
+	Goto waitcalc
+
+	State waitcalc { }
+	Transition t0
+		whenRequest calc -> compute
+
+	State compute {
+		onMsg( calc : calc(R,X0,N,K) ) {
+			[# val Vals = service.Codec.compute(payloadArg(0), payloadArg(1), payloadArg(2))  // dominio + Q6
+			   val J    = payloadArg(3) #]
+			updateResource [# "mapcalculator(done($J))" #]
+			replyTo calc with calcdone : calcdone($Vals,$J)
+		}
+	}
+	Goto waitcalc
+}

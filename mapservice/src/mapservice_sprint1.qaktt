@@ -1,0 +1,91 @@
+System mapservice
+ModelFor Analysis: mapservice_sprint1
+
+/*
+ * Sprint1 · Modello di analisi del problema (bozza; goal: RF1-RF4, RNF1)
+ * --------------------------------------------------------------------------
+ * Evoluzione di mapservice_requisiti.qak (Sprint0). Per attivarlo:
+ * rinominare in .qak (e il modello dei requisiti in .qaktt).
+ *
+ *  1. Contratto: done(TODO) -> done(V), V = [x0,...,xN]          (D2 a, D10)
+ *  2. Validazione con il tipo del dominio LogisticParams            (D10, D11; Q4)
+ *  3. Calcolo affidato al POJO del dominio LogisticMap:
+ *     nessun attore per il calcolo (si controlla il bias "tutto attore")
+ *  4. Una e una sola risposta: ogni percorso di serve termina con replyTo (D7)
+ *  5. Il tempo massimo T e' osservato dal client (whenTime), non garantito
+ *     dal servizio (D7; Q8, Q9)
+ *  6. Le richieste di piu' client sono servite una alla volta, nell'ordine
+ *     di arrivo nella coda dell'attore (Q2)
+ *  7. La serializzazione dei valori (testo, cifre) e' scelta qui, nel
+ *     sistema, non nel dominio (Q6)
+ */
+
+Request evallogistic   : args(R,X0,N)    "parametri forniti a ogni richiesta (D4)"
+Reply   logisticdone   : done(V)        for evallogistic  "V = [x0,...,xN]: N+1 valori nella risposta (D2 a, D10)"
+Reply   logisticfailed : failed(CAUSE)  for evallogistic  "CAUSE = wrongparams | internalerror (D7, D11; Q4)"
+
+Context ctxmapservice ip [ host="localhost" port=8333 ]
+
+QActor mapservice context ctxmapservice {
+	State s0 initial {
+		println("$name | pronto") color blue
+	}
+	Goto waitrequest
+
+	State waitrequest { }
+	Transition t0
+		whenRequest evallogistic -> serve
+
+	State serve {
+		printCurrentMessage color blue
+		//updateResource [# "info($name, $currentState, $currentMessage) "#]
+		updateResource [# "info(pluto)"#]
+		onMsg( evallogistic : args(R,X0,N) ) {
+			[# var Ok    = false
+			   var V     = ""
+			   var Cause = "internalerror"
+			   try {
+			       val p = domain.LogisticParams(                        // D11, D10
+			                   payloadArg(0).toDouble(),
+			                   payloadArg(1).toDouble(),
+			                   payloadArg(2).toInt() )
+			       V  = domain.LogisticMap.orbit(p).xs()                  // dominio: POJO
+			                  .joinToString(",", "[", "]")                // sistema: Q6
+			       Ok = true
+			   } catch (e: IllegalArgumentException) {                    // anche NumberFormatException
+			       Cause = "wrongparams"
+			   } catch (e: Exception) {
+			       Cause = "internalerror"
+			   }
+			#]
+			if [# Ok #] {
+				replyTo evallogistic with logisticdone   : done($V)
+			} else {
+				replyTo evallogistic with logisticfailed : failed($Cause)
+			}
+		}
+	}
+	Goto waitrequest
+}
+ 
+/*
+ * Client simulato (ruolo di test): rende eseguibile S1 e rende osservabile
+ * RNF1 dal lato del client: se nessuna risposta arriva entro T, lo segnala.
+ */
+QActor clientsim context ctxmapservice {
+	State s0 initial {
+		[# val R = "2.0"
+		   val X0 = "0.7"
+		   val N  = "8" #]
+		
+		request mapservice -m evallogistic : args($R,$X0,$N)
+	}
+	Transition t0
+		whenTime  5000           -> noanswer        // T provvisorio (D7)
+		whenReply logisticdone   -> ok
+		whenReply logisticfailed -> ko
+
+	State ok       { printCurrentMessage color green }
+	State ko       { printCurrentMessage color red }
+	State noanswer { println("$name | nessuna risposta entro T: RNF1 violato") color red }
+}
