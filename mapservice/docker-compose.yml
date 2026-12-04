@@ -1,9 +1,0 @@
-# Sprint1 · avvio del servizio in un contenitore (bozza)
-#   docker compose up --build
-services:
-  mapservice:
-    build: .
-    image: mapservice:sprint1
-    ports:
-      - "8333:8333/tcp"
-      - "8333:8333/udp"

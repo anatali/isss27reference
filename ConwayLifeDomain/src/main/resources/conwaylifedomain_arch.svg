@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 282" width="740" height="282" font-family="Helvetica, Arial, sans-serif">
+<defs></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="20" y="34" font-size="19" font-weight="bold" fill="#111">System conwaylifedomain</text>
+
+
+<rect x="20" y="130.0" width="700.0" height="62.0" rx="6" fill="#fff" stroke="#999"/>
+<text x="34.0" y="152.0" font-size="12" text-anchor="start" font-weight="bold" fill="#111">Legenda</text>
+<rect x="36" y="157.0" width="46" height="20" rx="4" fill="#e3f0fc" stroke="#1f3b5c"/>
+<rect x="40" y="160.0" width="7" height="5" fill="#fff" stroke="#444" stroke-width="0.7"/>
+<rect x="40" y="166.5" width="7" height="5" fill="#fff" stroke="#444" stroke-width="0.7"/>
+<circle cx="62" cy="167.0" r="3" fill="#fff" stroke="#333"/><circle cx="74" cy="167.0" r="3" fill="#333"/>
+<text x="94.0" y="171.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#111">«QActor»: mailbox + automa a stati</text>
+
+</svg>
