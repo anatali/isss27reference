@@ -38,7 +38,7 @@ QActor mapservice context ctxmapservice {
 	   var N     = ""
 	   var Cause = ""
 	   var Done  = false
-	#]
+	#] 
 	State s0 initial {
 		// NON discardMsg On: scarterebbe anche le richieste dei client arrivate
 		// durante un calcolo, che devono invece restare in coda (Q2)
@@ -55,6 +55,7 @@ QActor mapservice context ctxmapservice {
 		whenRequest evallogistic -> check
 
 	State check {
+		printCurrentMessage color blue
 		onMsg( evallogistic : args(A,B,C) ) {
 			[# K = K + 1
 			   R = payloadArg(0); X0 = payloadArg(1); N = payloadArg(2)
@@ -87,9 +88,10 @@ QActor mapservice context ctxmapservice {
 			   Done = ( payloadArg(1).toInt() == K ) #]  // Q10: solo la risposta della richiesta corrente
 			if [# Done #] {
 				updateResource [# "mapservice(done($K))" #]
+				println("$name answer $Vals") color green
 				replyTo evallogistic with logisticdone : done($Vals)
 			}
-		}
+		} 
 	}
 	Goto waitrequest if [# Done #] else waitcalc
 
@@ -129,4 +131,26 @@ QActor mapcalculator context ctxmapservice hidden {
 		}
 	}
 	Goto waitcalc
+}
+
+/*
+ * Client simulato (ruolo di test): rende eseguibile S1 e rende osservabile
+ * RNF1 dal lato del client: se nessuna risposta arriva entro T, lo segnala.
+ */
+QActor clientsim context ctxmapservice {
+	State s0 initial {
+		[# val R = "2.0"
+		   val X0 = "0.7" 
+		   val N  = "8" #]
+		
+		request mapservice -m evallogistic : args($R,$X0,$N)
+	}
+	Transition t0
+		whenTime  5000           -> noanswer        // T provvisorio (D7)
+		whenReply logisticdone   -> ok
+		whenReply logisticfailed -> ko
+
+	State ok       { printCurrentMessage color green }
+	State ko       { printCurrentMessage color red }
+	State noanswer { println("$name | nessuna risposta entro T: RNF1 violato") color red }
 }

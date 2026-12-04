@@ -59,6 +59,8 @@ class Mapservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fals
 				}	 
 				state("check") { //this:State
 					action { //it:State
+						CommUtils.outblue("$name in ${currentState.stateName} | $currentMsg | ${Thread.currentThread().getName()} n=${Thread.activeCount()}")
+						 	   
 						   if( currentMsg.msgId( )== "evallogistic" && checkMsgContent( Term.createTerm("args(R,X0,N)"), Term.createTerm("args(A,B,C)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								 K = K + 1
@@ -112,6 +114,7 @@ class Mapservice ( name: String, scope: CoroutineScope, isconfined: Boolean=fals
 								if(  Done  
 								 ){updateResourceRep( "mapservice(done($K))"  
 								)
+								CommUtils.outgreen("$name answer $Vals")
 								answer("evallogistic", "logisticdone", "done($Vals)"   )  
 								}
 						}

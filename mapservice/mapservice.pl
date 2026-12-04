@@ -22,3 +22,5 @@ context(ctxmapservice, "localhost",  "TCP", "8333").
   qactor( mapcalculator, ctxmapservice, "it.unibo.mapcalculator.Mapcalculator").
  static(mapcalculator).
 hidden(mapcalculator).
+  qactor( clientsim, ctxmapservice, "it.unibo.clientsim.Clientsim").
+ static(clientsim).

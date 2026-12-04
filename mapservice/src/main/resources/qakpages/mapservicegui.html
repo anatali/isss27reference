@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<!--
+  mapservicegui.html - pagina del client per persone di mapservice (Sprint2: RF5, RF6, RF7)
+  Servita dal Context qak (QakHttp: risorsa /qakpages/mapservicegui.html nel classpath):
+     http://<host>:8333/mapservicegui.html
+
+  CANALE - WebSocket verso l'attore mapservice (host preso dalla pagina: locale, Docker, altra macchina):
+     ws://<host>:8333/<ctx>/mapservice?client=guipage&id=info
+  INVIO - un solo messaggio (contratto dello Sprint1):
+     msg(evallogistic,request,guipage,mapservice,args(R,X0,N),K)
+  RICEZIONE - la reply torna sulla stessa WebSocket:
+     msg(logisticdone,reply,mapservice,guipage,done([x0,...,xN]),_)   => grafico di x_n, n = 0..N
+     msg(logisticfailed,reply,mapservice,guipage,failed(CAUSE),_)      => causa del fallimento
+  Arrivano anche le informazioni di osservazione (updateResource di mapservice): sono ignorate.
+
+  AUTOMA DELLA PAGINA (Q16, Q17):
+     disconnessa (onopen) => pronta (Invia) => in attesa (done | failed | TMAX) => pronta
+     onclose: da ogni stato a disconnessa.  "Invia" e' abilitato solo in "pronta".
+  I controlli sui parametri spettano al servizio (Q18): la pagina converte solo la virgola decimale.
+
+  Parametri dell'URL:  ?ctx=ctxmapservice
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>mapservice - serie temporale della mappa logistica</title>
+<style>
+  body      { font-family: sans-serif; margin: 16px; color: #222; background: #fff; }
+  h1        { font-size: 1.1em; margin: 0 0 8px 0; }
+  #status   { font-size: 0.85em; margin-bottom: 10px; }
+  .ok       { color: #1a7f37; }
+  .ko       { color: #b42318; }
+  fieldset  { border: 1px solid #ccc; padding: 8px 12px; margin: 0 0 12px 0; width: 496px; }
+  #ranges   { font-size: 0.8em; color: #444; margin-top: 6px; }
+  legend    { font-size: 0.9em; color: #444; }
+  label     { font-size: 0.9em; margin-right: 10px; }
+  input[type=text] { width: 4.5em; font-family: monospace; }
+  button    { margin-left: 6px; }
+  #cfgmsg   { font-size: 0.8em; font-family: monospace; color: #555; margin-top: 6px; min-height: 1.2em; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>mapservice &mdash; serie temporale x<sub>n</sub> = r&middot;x<sub>n-1</sub>&middot;(1 &minus; x<sub>n-1</sub>)</h1>
+<div id="status" class="ko">non connesso</div>
+
+<form id="cfgform" autocomplete="off">
+  <fieldset>
+    <legend>Parametri della richiesta</legend>
+    <label>R <input type="text" id="cfg_r" value="2.0" inputmode="decimal" title="0 &lt; R &le; 4"></label>
+    <label>X0 <input type="text" id="cfg_x0" value="0.7"  inputmode="decimal" title="0 &le; X0 &le; 1"></label>
+    <label>N  <input type="text" id="cfg_n"  value="10"   inputmode="numeric" title="intero, 0 &le; N &le; 100"></label>
+    <button type="submit" id="cfgsend" disabled>Invia</button>
+    <button type="button" id="cfgreset">Valori iniziali</button>
+    <div id="ranges">Valori ammessi: 0 &lt; R &le; 4 &middot; 0 &le; X0 &le; 1 &middot; N intero, 0 &le; N &le; 100 (D10, D11)</div>
+    <div id="cfgmsg"></div>
+  </fieldset>
+</form>
+<!--
+	gli intervalli adesso sono scritti in due posti. 
+	Se cambiano N_max o gli intervalli di D11, va aggiornata anche questa riga
+-->
+<canvas id="myChart" width="520" height="340" style="border: 1px solid #ccc; background: #fff;"></canvas>
+
+
+<script>
+const params  = new URLSearchParams(location.search);
+const ctx     = params.get("ctx") || "ctxmapservice";
+const CLIENT  = "guipage";
+const TMAX    = 3000;                               // ms, come il servizio (D7, Q8, Q16)
+const DEFAULTS = { r: "2.0", x0: "0.7", n: "10" };
+
+const status  = document.getElementById("status");
+const form    = document.getElementById("cfgform");
+const in_R    = document.getElementById("cfg_r");
+const in_X0   = document.getElementById("cfg_x0");
+const in_N    = document.getElementById("cfg_n");
+const btnSend = document.getElementById("cfgsend");
+const cfgmsg  = document.getElementById("cfgmsg");
+
+let ws     = null;                                  // WebSocket corrente
+let seqNum = 0;                                     // numero dei messaggi inviati
+let state  = "disconnected";                        // disconnected | ready | waiting
+let timer  = null;                                  // timer di TMAX nello stato waiting
+
+function setStatus(text, ok){ status.textContent = text; status.className = ok ? "ok" : "ko"; }
+function setCfgMsg(text, ok){ cfgmsg.textContent = text; cfgmsg.className = ok === false ? "ko" : ""; }
+
+/* Passo 1 - automa: lo stato decide se "Invia" e' abilitato */
+function setState(s){
+  state = s;
+  btnSend.disabled = (s !== "ready");
+}
+
+/* ---------- Funzioni pure (provabili senza browser e senza servizio) ---------- */
+
+/* "0,7" -> 0.7 ; campo vuoto o non numerico -> null */
+function parseNumberText(text){
+  const s = String(text).trim().replace(",", ".");
+  if (s === "") return null;
+  const v = Number(s);
+  return Number.isFinite(v) ? v : null;
+}
+
+/* Numero -> letterale accettabile in un termine Prolog (niente notazione esponenziale 1e-7) */
+function prologNumber(v){
+  if (v === null) return "null";                    // il servizio rispondera' failed(malformed)
+  let s = String(v);
+  if (/e/i.test(s)) s = v.toFixed(12).replace(/0+$/, "").replace(/\.$/, ".0");
+  return s;
+}
+
+/* Passo 4 - numeri -> messaggio qak */
+function buildRequest(r, x0, n, num){
+  return `msg(evallogistic,request,${CLIENT},mapservice,` +
+         `args(${prologNumber(r)},${prologNumber(x0)},${prologNumber(n)}),${num})`;
+}
+
+/* Passo 5, strato 1 - msg(ID,TIPO,MITTENTE,DESTINATARIO,CONTENUTO,NUM) */
+const MSG_RE = /^msg\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*(.+)\s*,\s*([^,)\s]+)\s*\)$/;
+function parseMsg(str){
+  const m = String(str).trim().match(MSG_RE);
+  return m ? { id: m[1].trim(), type: m[2].trim(), sender: m[3].trim(),
+               receiver: m[4].trim(), payload: m[5].trim(), num: m[6] } : null;
+}
+
+/* Passo 5, strato 2 - done([x0,...,xN]) -> [x0,...,xN]  (le parentesi quadre vanno tolte) */
+function parseValues(payload){
+  const m = payload.match(/^done\(\s*\[(.*)\]\s*\)$/);
+  if (!m) return null;
+  return m[1].trim() === "" ? [] : m[1].split(",").map(v => Number(v.trim()));
+}
+
+/* Passo 5, strato 2 - failed(wrongr) -> "wrongr" */
+function parseCause(payload){
+  const m = payload.match(/^failed\(\s*(\w+)\s*\)$/);
+  return m ? m[1] : payload;
+}
+
+/* Q14: messaggio per una persona, con la causa tecnica */
+const CAUSES = {
+  malformed : "parametri non numerici o mancanti",
+  wrongr    : "r fuori intervallo: 0 < r <= 4",
+  wrongx0   : "x0 fuori intervallo: 0 <= x0 <= 1",
+  wrongn    : "N fuori intervallo: 0 <= N <= 100"
+};
+function explainCause(c){ return (CAUSES[c] || "fallimento") + " (" + c + ")"; }
+
+/* ---------- Transizioni dell'automa ---------- */
+
+/* pronta -> in attesa */
+function send(){
+  if (state !== "ready") return;
+  const r = parseNumberText(in_R.value), x0 = parseNumberText(in_X0.value), n = parseNumberText(in_N.value);
+  const msg = buildRequest(r, x0, n, ++seqNum);
+  ws.send(msg);
+  setState("waiting");
+  setCfgMsg("inviato: " + msg, true);
+  timer = setTimeout(() => {                        // Passo 7: nessuna attesa oltre TMAX (Q8, Q16)
+    timer = null;
+    setState("ready");
+    setStatus("nessuna risposta entro " + TMAX + " ms", false);
+  }, TMAX);
+}
+
+/* in attesa -> pronta, con il grafico */
+function done(vals){
+  clearTimeout(timer); timer = null;
+  setState("ready");
+  if (!vals || vals.length === 0 || vals.some(v => !Number.isFinite(v))) {
+    setStatus("risposta non interpretabile", false);
+    return;
+  }
+  setStatus("ricevuti " + vals.length + " valori (n = 0 ... " + (vals.length - 1) + ")", true);
+  const ns = vals.map((v, n) => n);                 // ascisse n = 0..N: il primo punto e' x0 (RF3, RF7)
+  drawgraph("myChart", ns, vals, { ymin: 0, ymax: 1 });   // scala fissa [0,1] (proposta per Q12)
+}
+
+/* in attesa -> pronta, con la causa */
+function failed(cause){
+  clearTimeout(timer); timer = null;
+  setState("ready");
+  setStatus("errore: " + explainCause(cause), false);
+}
+
+/* Passo 3 - canale */
+function connect(){
+  const url = "ws://" + location.host + "/" + ctx + "/mapservice?client=" + CLIENT + "&id=info";
+  ws = new WebSocket(url);
+  ws.onopen    = () => { setState("ready"); setStatus("connesso a " + url, true); };
+  ws.onmessage = (ev) => {
+    const msg = parseMsg(ev.data);
+    if (!msg || state !== "waiting") return;        // osservazioni, risposte dopo TMAX
+    if (msg.id === "logisticdone")        done(parseValues(msg.payload));
+    else if (msg.id === "logisticfailed") failed(parseCause(msg.payload));
+  };
+  ws.onclose   = () => {
+    clearTimeout(timer); timer = null;
+    setState("disconnected");
+    setStatus("non connesso (ricaricare la pagina)", false);
+  };
+  ws.onerror   = () => ws.close();
+}
+
+form.addEventListener("submit", (e) => { e.preventDefault(); send(); });   // anche con Invio
+document.getElementById("cfgreset").addEventListener("click", () => {
+  in_R.value = DEFAULTS.r; in_X0.value = DEFAULTS.x0; in_N.value = DEFAULTS.n;
+  setCfgMsg("");
+});
+
+/**
+ * Disegna un grafico cartesiano su un canvas HTML5.
+ *
+ * Compatibile con la versione precedente: drawgraph(canvasTarget, listA, listB)
+ *
+ * @param {string|HTMLCanvasElement} canvasTarget - ID del canvas o elemento DOM
+ * @param {Array<string|number>} listA - Valori asse X (ascisse)
+ * @param {Array<string|number>} listB - Valori asse Y (ordinate)
+ * @param {Object} [options] - Opzioni facoltative:
+ *   ymin, ymax   intervallo verticale fisso (default: calcolato dai dati)
+ *   points       true/false: disegna i singoli punti (default: solo se sono <= 60)
+ *   sort         ordina i punti per x prima di unirli (default true)
+ *   color        colore della curva (default '#0066cc')
+ *   grid         disegna griglia e tacche (default true)
+ *
+ * Un valore di Y non numerico (es. '', 'NaN') NON viene saltato in silenzio:
+ * interrompe la linea, cosi' un dato mancante si vede come un buco nella curva.
+ */
+function drawgraph(canvasTarget, listA, listB, options = {}) {
+  const canvas = typeof canvasTarget === 'string'
+    ? document.getElementById(canvasTarget)
+    : canvasTarget;
+
+  if (!canvas || !canvas.getContext) {
+    console.error('Canvas non trovato o non supportato.');
+    return;
+  }
+
+  const ctx = canvas.getContext('2d');
+  const width = canvas.width;
+  const height = canvas.height;
+  const pad = { left: 55, right: 20, top: 20, bottom: 35 };   // spazio per le etichette
+
+  // Sfondo bianco: con clearRect il canvas resta trasparente (scuro in dark mode / esportato)
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, width, height);
+
+  // 1. Accoppia e converte i valori in numeri
+  if (listA.length !== listB.length) {
+    console.warn(`drawgraph: liste di lunghezza diversa (${listA.length} / ${listB.length}), uso le prime ${Math.min(listA.length, listB.length)} coppie`);
+  }
+  const len = Math.min(listA.length, listB.length);
+  let points = [];
+  for (let i = 0; i < len; i++) {
+    const x = toNumber(listA[i]);
+    if (x === null) continue;                    // senza ascissa il punto non e' collocabile
+    points.push({ x, y: toNumber(listB[i]) });   // y === null -> buco nella curva
+  }
+  if (options.sort !== false) points.sort((p, q) => p.x - q.x);   // dati arrivati in disordine (es. via MQTT)
+
+  const valid = points.filter(p => p.y !== null);
+  if (valid.length === 0) {
+    ctx.fillStyle = '#666';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Nessun dato valido da visualizzare', pad.left, height / 2);
+    ctx.restore();
+    return;
+  }
+
+  // 2. Min e max (con reduce: Math.min(...array) fallisce con array molto grandi)
+  let minX = points.reduce((m, p) => Math.min(m, p.x), Infinity);
+  let maxX = points.reduce((m, p) => Math.max(m, p.x), -Infinity);
+  let minY = options.ymin ?? valid.reduce((m, p) => Math.min(m, p.y), Infinity);
+  let maxY = options.ymax ?? valid.reduce((m, p) => Math.max(m, p.y), -Infinity);
+
+  // Evita divisione per zero se tutti i punti hanno la stessa X o la stessa Y
+  if (minX === maxX) { minX -= 1; maxX += 1; }
+  if (minY === maxY) { minY -= 1; maxY += 1; }
+  // Margine del 5% in verticale: la curva non si appiattisce sul bordo
+  const my = (maxY - minY) * 0.05;
+  if (options.ymin === undefined) minY -= my;
+  if (options.ymax === undefined) maxY += my;
+
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  // Mappatura coordinate matematiche -> pixel (sul canvas Y cresce verso il basso)
+  const toCanvasX = (x) => pad.left + ((x - minX) / (maxX - minX)) * plotW;
+  const toCanvasY = (y) => pad.top + ((maxY - y) / (maxY - minY)) * plotH;
+
+  // 3. Griglia con tacche "tonde" ed etichette
+  ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#444';
+  ctx.lineWidth = 1;
+  const ticksX = niceTicks(minX, maxX, 8);
+  const ticksY = niceTicks(minY, maxY, 6);
+  if (options.grid !== false) {
+    ctx.strokeStyle = '#e6e6e6';
+    ctx.beginPath();
+    ticksX.forEach(x => { ctx.moveTo(toCanvasX(x), pad.top); ctx.lineTo(toCanvasX(x), pad.top + plotH); });
+    ticksY.forEach(y => { ctx.moveTo(pad.left, toCanvasY(y)); ctx.lineTo(pad.left + plotW, toCanvasY(y)); });
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ticksX.forEach(x => ctx.fillText(fmt(x), toCanvasX(x), pad.top + plotH + 6));
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ticksY.forEach(y => ctx.fillText(fmt(y), pad.left - 6, toCanvasY(y)));
+
+  // 4. Riquadro e assi cartesiani (X=0 e Y=0 se visibili, altrimenti sui bordi)
+  const originX = (minX <= 0 && maxX >= 0) ? toCanvasX(0) : pad.left;
+  const originY = (minY <= 0 && maxY >= 0) ? toCanvasY(0) : pad.top + plotH;
+  ctx.strokeStyle = '#999';
+  ctx.strokeRect(pad.left, pad.top, plotW, plotH);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(pad.left, originY); ctx.lineTo(pad.left + plotW, originY);   // asse X
+  ctx.moveTo(originX, pad.top);  ctx.lineTo(originX, pad.top + plotH);    // asse Y
+  ctx.stroke();
+
+  // La curva non esce dall'area del grafico (utile con ymin/ymax fissati)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pad.left, pad.top, plotW, plotH);
+  ctx.clip();
+
+  // 5. Curva: interrotta dove manca il valore di Y
+  ctx.strokeStyle = options.color || '#0066cc';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let pen = false;
+  points.forEach((p) => {
+    if (p.y === null) { pen = false; return; }
+    const cx = toCanvasX(p.x), cy = toCanvasY(p.y);
+    if (pen) ctx.lineTo(cx, cy); else ctx.moveTo(cx, cy);
+    pen = true;
+  });
+  ctx.stroke();
+  ctx.restore();                                 // fine ritaglio: i punti sui bordi restano interi
+
+  // 6. Punti singoli: utili con pochi dati, rumore visivo con molti
+  const showPoints = options.points ?? valid.length <= 60;
+  if (showPoints) {
+    ctx.fillStyle = '#d93025';
+    valid.filter(p => p.y >= minY && p.y <= maxY).forEach((p) => {
+      ctx.beginPath();
+      ctx.arc(toCanvasX(p.x), toCanvasY(p.y), 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.restore();
+}
+
+/**
+ * Grafico di una funzione y = f(x): campiona f e delega a drawgraph.
+ * Es.: drawFunction('c', Math.sin, -2*Math.PI, 2*Math.PI)
+ *      drawFunction('c', x => 1/x, -5, 5, { ymin: -10, ymax: 10 })
+ */
+function drawFunction(canvasTarget, f, xmin, xmax, options = {}) {
+  const n = options.samples || 400;
+  const xs = [], ys = [];
+  for (let i = 0; i <= n; i++) {
+    const x = xmin + (xmax - xmin) * i / n;
+    let y;
+    try { y = f(x); } catch (e) { y = NaN; }
+    xs.push(x);
+    ys.push(y);
+  }
+  // Asintoti (1/x, tan x): un salto piu' alto dell'intervallo visibile diventa un buco
+  if (options.ymin !== undefined && options.ymax !== undefined) {
+    const h = options.ymax - options.ymin;
+    for (let i = 1; i <= n; i++) {
+      if (Math.abs(ys[i] - ys[i - 1]) > h) ys[i] = NaN;
+    }
+  }
+  drawgraph(canvasTarget, xs, ys, { points: false, ...options });
+}
+
+/* Converte un valore in numero finito, oppure null.
+   Accetta la virgola decimale ('0,71') e scarta '', NaN, Infinity. */
+function toNumber(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const s = String(v).trim().replace(',', '.');
+  if (s === '') return null;                     // Number('') varrebbe 0: e' un dato mancante
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/* Tacche "tonde" (1, 2, 5 x 10^k) tra a e b, circa `count` valori */
+function niceTicks(a, b, count) {
+  const raw = (b - a) / count;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map(k => k * p).find(s => s >= raw);
+  const ticks = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + step * 1e-9; v += step) {
+    ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);   // evita '-0' e residui come 1e-17
+  }
+  return ticks;
+}
+
+/* Etichetta compatta: al piu' 4 cifre significative */
+function fmt(v) {
+  return Number(v.toPrecision(4)).toString();
+}
+
+connect();
+</script>
+</body>
+</html>

@@ -33,7 +33,7 @@ class Clientsim ( name: String, scope: CoroutineScope, isconfined: Boolean=false
 				state("s0") { //this:State
 					action { //it:State
 						 val R = "2.0"
-								   val X0 = "0.7"
+								   val X0 = "0.7" 
 								   val N  = "8"  
 						request("evallogistic", "args($R,$X0,$N)" ,"mapservice" )  
 						//genTimer( actor, state )
@@ -43,9 +43,9 @@ class Clientsim ( name: String, scope: CoroutineScope, isconfined: Boolean=false
 				 	 		stateTimer = TimerActor("timer_s0", 
 				 	 					  scope, context!!, "local_tout_"+name+"_s0", 5000.toLong(), name )  //OCT2023; Nov2026: owner=name
 					}	 	 
-					 transition(edgeName="t01",targetState="noanswer",cond=whenTimeout("local_tout_"+name+"_s0"))   
-					transition(edgeName="t02",targetState="ok",cond=whenReply("logisticdone"))
-					transition(edgeName="t03",targetState="ko",cond=whenReply("logisticfailed"))
+					 transition(edgeName="t06",targetState="noanswer",cond=whenTimeout("local_tout_"+name+"_s0"))   
+					transition(edgeName="t07",targetState="ok",cond=whenReply("logisticdone"))
+					transition(edgeName="t08",targetState="ko",cond=whenReply("logisticfailed"))
 				}	 
 				state("ok") { //this:State
 					action { //it:State
