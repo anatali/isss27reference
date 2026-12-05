@@ -10,7 +10,7 @@ public class Grid implements IGrid{
 	
 	public Grid( int rowsNum, int colsNum) {
 		this.rows = rowsNum;
-		this.cols = rowsNum;
+		this.cols = colsNum;
 		gridrep = new Cell[rowsNum][colsNum];	
 		initGrid();
 	}

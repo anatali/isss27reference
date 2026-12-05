@@ -1,0 +1,10 @@
+System conwaylifeservice
+ModelFor Analysis: conwaylifeservice
+
+Context ctxconwaylife ip [host="localhost" port=8945]
+
+QActor conwaylifeappl context ctxconwaylife{
+	State s0 initial{
+		println("$name STARTS") color blue
+	}
+}

@@ -1,0 +1,16 @@
+D1|dominio|N è fisso a 20?
+D2|dominio|Bordo morto o griglia a toro?
+D3|interazione|Come si imposta lo stato iniziale?
+D4|interazione|Il ritmo delle generazioni è fisso?
+D5|interazione|Il gioco si ferma da solo?
+D6|interazione|Che cosa fa START dopo STOP?
+D7|interazione|CLEAN a gioco in corso
+D8|owner|Che cosa termina EXIT?
+D9|owner|Che cosa succede se l'owner chiude la pagina?
+D10|owner|Due schede sono due utenti?
+D11|owner|Come vede la pagina un osservatore?
+D12|visualizzazione|Che cosa mostra la pagina oltre alla griglia?
+D13|visualizzazione|Ogni generazione deve comparire?
+D14|interazione|Si possono cambiare celle a gioco in corso?
+D15|dispiegamento|Quante pagine possono essere collegate?
+D16|dispiegamento|Da dove si raggiunge la pagina?

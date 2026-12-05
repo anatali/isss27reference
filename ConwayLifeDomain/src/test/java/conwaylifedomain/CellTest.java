@@ -12,17 +12,17 @@ private ICell c;
 
 	@Before
 	public void setup() {
-		System.out.println("ConwayLifeTest | setup");	
+		System.out.println("CellTest | setup");	
 	    c = new Cell();
 	}
 	@After
 	public void down() {
-		System.out.println("ConwayLifeTest | down");
+		System.out.println("CellTest | down");
 	}
 	
 	@Test
 	public void testCellAlive() {
-		System.out.println("ConwayLifeTest | doing alive");
+		System.out.println("CellTest | doing alive");
 		c.setStatus(true);
 		boolean r = c.isAlive();
 		assertTrue(r);
@@ -31,7 +31,7 @@ private ICell c;
 	
 	@Test
 	public void testCellDead() {
-		System.out.println("ConwayLifeTest | doing dead");
+		System.out.println("CellTest | doing dead");
 		c.setStatus(false);
 		boolean r = c.isAlive();
 		assertTrue( !r);

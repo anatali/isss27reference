@@ -126,4 +126,10 @@ public class LifeController implements GameController {
 		return epoch;
 	}
 
+//	public static void main(String[] args) {
+//		LifeInterface life = new LifeImpl( 10, 10 );
+//		IOutDev outdev = new OutDevConsole();
+//		LifeController ctrl = new LifeController(life, outdev);
+//		ctrl.onStart();
+//	}
 }

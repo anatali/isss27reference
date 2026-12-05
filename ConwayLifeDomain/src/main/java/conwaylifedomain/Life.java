@@ -89,7 +89,7 @@ public class Life implements LifeInterface{
                 int neighborRow = row + i;
                 int neighborCol = col + j;
 
-                // Verifichiamo che i vicini siano dentro i confini della griglia 5x5
+                // Verifichiamo che i vicini siano dentro i confini della griglia (bordo morto)
                 if (neighborRow >= 0 && neighborRow < rows && 
                     neighborCol >= 0 && neighborCol < cols) {
                     
