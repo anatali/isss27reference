@@ -12,6 +12,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 echo "Repository: $REPO"
 
 # --- etichette (--force aggiorna quelle che esistono già)
+gh label create progetto-conwaylifeservice --repo "$REPO" --force \
+    --color 0052CC --description "Progetto conwaylifeservice"
 gh label create domanda-committente --repo "$REPO" --force \
     --color 1D5B78 --description "Domanda da porre al committente"
 gh label create dominio --repo "$REPO" --force \
@@ -37,22 +39,37 @@ else
     echo "Milestone già presente: $MILESTONE"
 fi
 
-# --- issue (una per domanda; saltata se il titolo esiste già)
-while IFS='|' read -r id tema titolo; do
+# --- issue (una per domanda)
+# titolo: [progetto-conwaylifeservice] Di · ...
+# una issue con il vecchio titolo "Di · ..." viene rinominata, non duplicata
+PREFIX="[conwaylifeservice]"
+LABELS_FISSE="progetto-conwaylifeservice,domanda-committente"
+cerca() {   # $1 = titolo esatto; stampa il numero della issue, se esiste
+    gh issue list --repo "$REPO" --state all --limit 200 \
+        --json number,title \
+        --jq ".[] | select(.title == \"$1\") | .number"
+}
+while IFS='|' read -r id tema titolo <&3; do
     # tollera file con fine riga Windows (CRLF)
     id="${id%$'\r'}"; tema="${tema%$'\r'}"; titolo="${titolo%$'\r'}"
     [ -z "$id" ] && continue
-    title="$id · $titolo"
-    presente=$(gh issue list --repo "$REPO" --state all \
-        --search "\"$title\" in:title" \
-        --json title --jq ".[] | select(.title == \"$title\") | .title")
-    if [ -n "$presente" ]; then
+    vecchio="$id · $titolo"
+    title="$PREFIX $id · $titolo"
+    if [ -n "$(cerca "$title")" ]; then
         echo "già presente: $title"
+        continue
+    fi
+    n=$(cerca "$vecchio")
+    if [ -n "$n" ]; then
+        gh issue edit "$n" --repo "$REPO" \
+            --title "$title" \
+            --add-label "$LABELS_FISSE,$tema"
+        echo "rinominata #$n: $title"
         continue
     fi
     gh issue create --repo "$REPO" \
         --title "$title" \
-        --label "domanda-committente,$tema" \
+        --label "$LABELS_FISSE,$tema" \
         --milestone "$MILESTONE" \
         --body-file "$DIR/$id.md"
-done < "$DIR/domande.txt"
+done 3< "$DIR/domande.txt"

@@ -19,13 +19,19 @@ Per un altro repository:
 REPO=<OWNER>/<REPO> bash crea_issue.sh
 ```
 
-Lo script è idempotente: le etichette esistenti vengono aggiornate,
-la milestone e le issue già presenti (stesso titolo) non vengono duplicate.
+Ogni issue ha titolo `[progetto-conwaylifeservice] Di · …` e le etichette
+`progetto-conwaylifeservice`, `domanda-committente` e quella del tema.
+
+Lo script si può rilanciare: le etichette esistenti vengono aggiornate,
+la milestone e le issue già presenti (stesso titolo) non vengono duplicate;
+una issue creata con il vecchio titolo `Di · …` viene rinominata e riceve
+le etichette mancanti.
 
 ## Etichette
 
 | Etichetta | Significato |
 |---|---|
+| `progetto-conwaylifeservice` | issue del progetto conwaylifeservice (su tutte) |
 | `domanda-committente` | domanda da porre al committente |
 | `dominio` | dimensione della griglia, bordo, regole |
 | `interazione` | comandi e loro semantica |

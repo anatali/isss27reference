@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>conwaylifeservice</title>
+<!--
+  Pagina di input/output di conwaylifeservice.
+  Servita dal Context qak (QakHttp):  http://<host>:8945/conwaylifegui.html
+  Parametri facoltativi nell'URL:
+    ?ctx=ctxconwaylife   nome del Context
+    &actor=conwaylifeappl  attore a cui la pagina si collega
+    &demo=1              nessun servizio: un gioco simulato nella pagina,
+                         con lo stesso contratto (per provare la pagina)
+
+  Risposte del committente (issue D1-D16) applicate qui:
+    D1  N arriva dal servizio (scelto all'avvio), la pagina si adatta
+    D3  stato iniziale solo con il mouse
+    D4  ritmo regolabile dall'owner
+    D5  il servizio si ferma da solo su griglia vuota o stabile
+    D6  START dopo STOP riprende dalla generazione corrente
+    D7  CLEAN disattivo a gioco in corso
+    D8  EXIT termina il servizio (con conferma)
+    D9  se l'owner se ne va, il gioco si ferma e la proprieta' si libera
+    D10 il ruolo si conserva per lo stesso browser (identificativo in localStorage)
+    D11 gli osservatori non vedono i pulsanti
+    D12 la pagina mostra griglia e numero di generazione
+    D13 ogni aggiornamento ricevuto viene disegnato, nell'ordine di arrivo
+    D14 celle modificabili solo a gioco fermo
+    D16 indirizzo costruito da location.host (rete locale, Docker)
+
+  CONTRATTO PROPOSTO (da realizzare nell'attore; la pagina non decide nulla da sola)
+  pagina -> servizio, Dispatch, C = identificativo del browser (atomo):
+    join(C)  leave(C)  cell(C,R,K)  start(C)  stop(C)  clear(C)  exit(C)  period(C,T)
+  servizio -> pagine, con updateResource (ogni pagina collegata lo riceve):
+    lifestate(N,GEN,STATO,OWNER,T,VIVE)
+      N      lato della griglia
+      GEN    numero di generazione
+      STATO  running | stopped
+      OWNER  identificativo dell'owner, oppure none
+      T      millisecondi fra due generazioni
+      VIVE   lista degli indici k = r*N + c delle celle vive
+  Il servizio accetta i comandi solo dall'owner; la pagina nasconde i pulsanti
+  agli altri, ma il controllo vero e' nel servizio.
+-->
+<style>
+  :root { --ink:#1B2329; --body:#33414B; --muted:#56636D; --line:#C9D3DA;
+          --bg:#FBFBF8; --panel:#F1F5F7; --accent:#1D5B78; --alive:#1D5B78; --warn:#A3341F; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--body);
+         font:16px/1.4 "IBM Plex Sans", Arial, sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:24px; }
+  h1 { font-size:22px; color:var(--ink); margin:0 0 4px; font-weight:600; }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 16px; }
+  .layout { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  canvas { background:#FFFFFC; border:1px solid var(--line); display:block;
+           max-width:100%; height:auto; touch-action:manipulation; }
+  canvas.editable { cursor:pointer; }
+  .side { flex:1; min-width:220px; display:flex; flex-direction:column; gap:12px; }
+  .box { background:var(--panel); border:1px solid var(--line); padding:12px 14px; }
+  .gen { font:600 28px/1 "JetBrains Mono", "Courier New", monospace; color:var(--ink); }
+  .label { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #controls { display:none; flex-direction:column; gap:10px; }
+  #controls.visible { display:flex; }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  button { font:600 15px "IBM Plex Sans", Arial, sans-serif; padding:8px 10px;
+           border:1px solid var(--accent); background:#FFFFFC; color:var(--accent); cursor:pointer; }
+  button:hover:not(:disabled) { background:#E6EEF2; }
+  button:disabled { border-color:var(--line); color:#9AA6AE; cursor:default; }
+  button.danger { border-color:var(--warn); color:var(--warn); }
+  input[type=range] { width:100%; }
+  .status { font-size:14px; color:var(--muted); }
+  .status.off { color:var(--warn); }
+  #exitconfirm { display:none; gap:8px; }
+  #exitconfirm.visible { display:flex; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Il gioco Life di Conway</h1>
+  <p class="sub">conwaylifeservice · <span id="status" class="status off">non collegato</span></p>
+  <div class="layout">
+    <canvas id="grid" width="600" height="600" aria-label="griglia del gioco"></canvas>
+    <div class="side">
+      <div class="box">
+        <div class="label">generazione</div>
+        <div id="gen" class="gen">–</div>
+      </div>
+      <div id="controls" class="box">
+        <div class="buttons">
+          <button id="start">START</button>
+          <button id="stop">STOP</button>
+          <button id="clear">CLEAN</button>
+          <button id="exit" class="danger">EXIT</button>
+        </div>
+        <div id="exitconfirm">
+          <button id="exityes" class="danger">Termina il servizio</button>
+          <button id="exitno">Annulla</button>
+        </div>
+        <div>
+          <div class="label">ritmo: <span id="periodval">–</span> ms per generazione</div>
+          <input id="period" type="range" min="100" max="2000" step="100" value="500">
+        </div>
+        <div class="status">Clic su una cella (a gioco fermo) per cambiarne lo stato.</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// configurazione
+const params = new URLSearchParams(location.search);
+const CTX    = params.get("ctx")   || "ctxconwaylife";
+const ACTOR  = params.get("actor") || "conwaylifeappl";
+const DEMO   = params.get("demo") === "1";
+const PAGE   = "lifepage";                       // mittente nei messaggi
+
+// D10: lo stesso browser ha sempre lo stesso identificativo (atomo Prolog)
+function clientId() {
+  let id = null;
+  try { id = localStorage.getItem("conwaylife.clientId"); } catch (e) { }
+  if (!id) {
+    id = "c" + Math.random().toString(16).slice(2, 12);
+    try { localStorage.setItem("conwaylife.clientId", id); } catch (e) { }
+  }
+  return id;
+}
+const ME = clientId();
+
+// ---------------------------------------------------------------------------
+// stato visto dalla pagina (copia dell'ultimo lifestate ricevuto)
+let view = { n: 0, gen: 0, stato: "stopped", owner: "none", period: 500, vive: new Set() };
+let connected = false;
+let msgNum = 0;
+
+const isOwner   = () => connected && view.owner === ME;
+const isRunning = () => view.stato === "running";
+
+// ---------------------------------------------------------------------------
+// messaggi: costruzione e interpretazione (strati come nella pagina di mapservice)
+function buildDispatch(content) {
+  msgNum += 1;
+  return `msg(${content.split("(")[0]},dispatch,${PAGE},${ACTOR},${content},${msgNum})`;
+}
+
+// strato 1: msg(ID,TIPO,DA,A,CONTENUTO,NUM) -> CONTENUTO; altrimenti il testo intero
+const MSG_RE = /^msg\(\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(.*)\s*,\s*(\d+)\s*\)$/s;
+function payloadOf(text) {
+  const m = text.trim().match(MSG_RE);
+  return m ? m[5] : text.trim();
+}
+
+// strato 2: lifestate(N,GEN,STATO,OWNER,T,[k1,k2,...])
+const STATE_RE = /lifestate\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\w+)\s*,\s*(\w+)\s*,\s*(\d+)\s*,\s*\[([^\]]*)\]\s*\)/;
+function parseState(p) {
+  const m = p.match(STATE_RE);
+  if (!m) return null;
+  const vive = m[6].trim() === "" ? [] : m[6].split(",").map(s => Number(s.trim()));
+  return { n: Number(m[1]), gen: Number(m[2]), stato: m[3], owner: m[4],
+           period: Number(m[5]), vive: new Set(vive) };
+}
+
+// ---------------------------------------------------------------------------
+// canale: WebSocket verso l'attore, oppure il gioco simulato (?demo=1)
+let ws = null;
+
+function connect() {
+  if (DEMO) { ws = new DemoService(); }
+  else {
+    const url = `ws://${location.host}/${CTX}/${ACTOR}?client=${PAGE}&id=${ME}`;
+    ws = new WebSocket(url);
+  }
+  ws.onopen = () => {
+    connected = true;
+    setStatus("collegato" + (DEMO ? " (simulazione locale)" : ""), false);
+    send(`join(${ME})`);
+    render();
+  };
+  ws.onclose = () => {
+    connected = false;
+    setStatus("non collegato: il servizio non risponde o è terminato", true);
+    render();
+  };
+  ws.onerror = () => { };
+  // D13: ogni aggiornamento viene disegnato, nell'ordine di arrivo
+  ws.onmessage = ev => {
+    const st = parseState(payloadOf(String(ev.data)));
+    if (!st) return;                     // altri messaggi: non riguardano la vista
+    view = st;
+    render();
+  };
+}
+
+function send(content) {
+  if (connected && ws) ws.send(buildDispatch(content));
+}
+
+// D9: chi chiude la pagina lo dice al servizio (al meglio delle possibilità)
+window.addEventListener("pagehide", () => send(`leave(${ME})`));
+
+// ---------------------------------------------------------------------------
+// disegno
+const canvas = document.getElementById("grid");
+const g = canvas.getContext("2d");
+
+function render() {
+  const n = view.n;
+  const size = canvas.width;
+  g.fillStyle = "#FFFFFC"; g.fillRect(0, 0, size, size);
+  if (n > 0) {
+    const cell = size / n;
+    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--alive");
+    for (const k of view.vive) {
+      const r = Math.floor(k / n), c = k % n;
+      g.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+    }
+    g.strokeStyle = "#E3E9ED"; g.lineWidth = 1;
+    g.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const p = Math.round(i * cell) + 0.5;
+      g.moveTo(p, 0); g.lineTo(p, size);
+      g.moveTo(0, p); g.lineTo(size, p);
+    }
+    g.stroke();
+  }
+  document.getElementById("gen").textContent = n > 0 ? String(view.gen) : "–";
+
+  // D11: i comandi esistono solo per l'owner
+  const owner = isOwner();
+  document.getElementById("controls").classList.toggle("visible", owner);
+  document.getElementById("start").disabled = !owner || isRunning();
+  document.getElementById("stop").disabled  = !owner || !isRunning();
+  document.getElementById("clear").disabled = !owner || isRunning();   // D7
+  document.getElementById("period").value = view.period;
+  document.getElementById("periodval").textContent = view.period;
+  canvas.classList.toggle("editable", owner && !isRunning());           // D14
+}
+
+function setStatus(text, off) {
+  const el = document.getElementById("status");
+  el.textContent = text;
+  el.classList.toggle("off", off);
+}
+
+// ---------------------------------------------------------------------------
+// input (solo owner; il servizio controlla comunque chi invia)
+canvas.addEventListener("click", ev => {
+  if (!isOwner() || isRunning() || view.n === 0) return;                // D14
+  const rect = canvas.getBoundingClientRect();
+  const c = Math.floor((ev.clientX - rect.left) / rect.width  * view.n);
+  const r = Math.floor((ev.clientY - rect.top)  / rect.height * view.n);
+  if (r >= 0 && r < view.n && c >= 0 && c < view.n) send(`cell(${ME},${r},${c})`);
+});
+document.getElementById("start").onclick = () => send(`start(${ME})`);
+document.getElementById("stop").onclick  = () => send(`stop(${ME})`);
+document.getElementById("clear").onclick = () => send(`clear(${ME})`);
+document.getElementById("period").onchange = ev =>
+  send(`period(${ME},${Number(ev.target.value)})`);                     // D4
+// D8: EXIT termina il servizio: si chiede conferma
+document.getElementById("exit").onclick = () =>
+  document.getElementById("exitconfirm").classList.add("visible");
+document.getElementById("exitno").onclick = () =>
+  document.getElementById("exitconfirm").classList.remove("visible");
+document.getElementById("exityes").onclick = () => {
+  document.getElementById("exitconfirm").classList.remove("visible");
+  send(`exit(${ME})`);
+};
+
+// ---------------------------------------------------------------------------
+// ?demo=1 : il servizio simulato nella pagina, con lo stesso contratto.
+// Riceve i msg(...) come farebbe l'attore e risponde con lifestate(...).
+// Serve solo a provare la pagina senza il servizio.
+function DemoService() {
+  const N = Number(params.get("n")) || 20;
+  let grid = new Array(N * N).fill(false), gen = 0, running = false,
+      owner = "none", period = 500, timer = null;
+  const self = this;
+  const emit = () => {
+    const vive = [];
+    grid.forEach((v, k) => { if (v) vive.push(k); });
+    const p = `lifestate(${N},${gen},${running ? "running" : "stopped"},${owner},${period},[${vive.join(",")}])`;
+    setTimeout(() => self.onmessage && self.onmessage({ data: `msg(lifestate,event,${ACTOR},none,${p},0)` }), 0);
+  };
+  const step = () => {                                 // regole B3/S23, bordo morto (D2)
+    const next = grid.map((alive, k) => {
+      const r = Math.floor(k / N), c = k % N; let s = 0;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        if (i === 0 && j === 0) continue;
+        const rr = r + i, cc = c + j;
+        if (rr >= 0 && rr < N && cc >= 0 && cc < N && grid[rr * N + cc]) s++;
+      }
+      return alive ? (s === 2 || s === 3) : s === 3;
+    });
+    const stable = next.every((v, k) => v === grid[k]);
+    grid = next; gen += 1;
+    if (stable || !grid.some(v => v)) stopGame();      // D5
+    emit();
+  };
+  const startGame = () => { if (!running) { running = true; timer = setInterval(step, period); } };
+  const stopGame  = () => { running = false; clearInterval(timer); timer = null; };
+  this.send = text => {
+    const m = String(text).match(/^msg\((\w+),dispatch,\w+,\w+,(.*),\d+\)$/);
+    if (!m) return;
+    const args = m[2].slice(m[2].indexOf("(") + 1, -1).split(",");
+    const who = args[0];
+    if (m[1] === "join") { if (owner === "none") owner = who; emit(); return; }
+    if (who !== owner) return;                         // solo l'owner comanda
+    switch (m[1]) {
+      case "leave":  owner = "none"; stopGame(); break;                 // D9
+      case "cell":   if (!running) { const k = Number(args[1]) * N + Number(args[2]); grid[k] = !grid[k]; } break;
+      case "start":  startGame(); break;                                // D6
+      case "stop":   stopGame(); break;
+      case "clear":  if (!running) { grid.fill(false); gen = 0; } break; // D7
+      case "period": period = Number(args[1]);
+                     if (running) { stopGame(); startGame(); } break;
+      case "exit":   stopGame(); setTimeout(() => self.onclose && self.onclose(), 0); return; // D8
+    }
+    emit();
+  };
+  setTimeout(() => this.onopen && this.onopen(), 0);
+}
+
+connect();
+render();
+</script>
+</body>
+</html>
