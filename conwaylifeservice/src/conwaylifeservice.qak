@@ -1,10 +1,185 @@
 System conwaylifeservice
 ModelFor Analysis: conwaylifeservice
 
-Context ctxconwaylife ip [host="localhost" port=8945]
+/*
+ * conwaylifeservice
+ * -----------------------------------------------------------------
+ * conwaylifeappl e' il GameController a livello SISTEMA:
+ * riceve i comandi dalle pagine conwaylifegui.html (via WebSocket)
+ * e pubblica lo stato con updateResource (ogni pagina collegata lo riceve).
+ * La logica del gioco resta nel dominio (conwaylifedomain-1.0.jar),
+ * raggiunto attraverso l'adattatore conwaylifeservice.LifeSupport.
+ *
+ * Il ritmo delle generazioni non e' un Thread (come in LifeController)
+ * ma una transizione a tempo:  whenTimeVarRef $Period -> nextGen
+ *
+ * C = identificativo del browser (atomo); solo l'owner comanda.
+ * -----------------------------------------------------------------
+ */
+
+// pagina -> servizio
+Dispatch join   : join(C)       "un browser si collega; il primo diventa owner"
+Dispatch leave  : leave(C)      "un browser se ne va; se e' l'owner il gioco si ferma (D9)"
+Dispatch cell   : cell(C,R,K)   "inverte lo stato della cella (R,K), solo a gioco fermo (D14)"
+Dispatch start  : start(C)      "avvia o riprende dalla generazione corrente (D6)"
+Dispatch stop   : stop(C)       "ferma il gioco"
+Dispatch clear  : clear(C)      "pulisce la griglia, solo a gioco fermo (D7)"
+Dispatch exit   : exit(C)       "termina il servizio (D8)"
+Dispatch period : period(C,T)   "millisecondi fra due generazioni (D4)"
+
+// servizio -> pagine: updateResource con
+//   lifestate(N,GEN,STATO,OWNER,T,VIVE)   VIVE = [k1,k2,...], k = r*N + c
+
+Context ctxconwaylife ip [host="localhost" port=8945] 
 
 QActor conwaylifeappl context ctxconwaylife{
+	[#
+	   val N        = conwaylifeservice.LifeSupport.sizeFromEnv()   //D1
+	   val Game     = conwaylifeservice.LifeSupport(N)
+	   var Owner    = "none"
+	   var Running  = false
+	   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
+
+	   fun fromOwner( c : String ) : Boolean = (c == Owner)
+	   fun stato() : String = if( Running ) "running" else "stopped"
+	#]
+  
 	State s0 initial{
-		println("$name STARTS") color blue
+		println("$name STARTS N=$N") color blue
+		updateResource [# Game.lifestate(stato(), Owner, Period) #]
 	}
+	Goto stopped
+
+	/* ------------------------------------------------------------
+	 * Gioco fermo: celle modificabili, CLEAN attivo
+	 * ------------------------------------------------------------ */
+	State stopped{
+	}
+	Transition t0
+		whenMsg join   -> handleJoin
+		whenMsg leave  -> handleLeave
+		whenMsg cell   -> handleCell
+		whenMsg start  -> handleStart
+		whenMsg stop   -> handleStop
+		whenMsg clear  -> handleClear
+		whenMsg period -> handlePeriod
+		whenMsg exit   -> handleExit 
+
+	/* ------------------------------------------------------------
+	 * Gioco in corso: allo scadere di Period si calcola la generazione
+	 * ------------------------------------------------------------ */
+	State running{
+	}
+	Transition t0 whenTimeVarRef $Period -> nextGen
+		whenMsg join   -> handleJoin
+		whenMsg leave  -> handleLeave
+		whenMsg cell   -> handleCell
+		whenMsg start  -> handleStart
+		whenMsg stop   -> handleStop
+		whenMsg clear  -> handleClear
+		whenMsg period -> handlePeriod
+		whenMsg exit   -> handleExit
+
+	State nextGen{
+		[# val Changed = Game.step()
+		   if( ! Changed || Game.isEmpty() ) Running = false        //D5: stabile o vuota
+		#]
+		updateResource [# Game.lifestate(stato(), Owner, Period) #] //D13: ogni generazione
+		if [# ! Running #]{
+			println("$name | gen ${Game.gen}: griglia vuota o stabile, gioco fermo") color magenta
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	/* ------------------------------------------------------------
+	 * Comandi. Ognuno verifica il mittente (solo l'owner comanda)
+	 * e torna nello stato corrispondente a Running.
+	 * ------------------------------------------------------------ */
+	State handleJoin{
+		onMsg( join : join(C) ){
+			if [# Owner == "none" #]{
+				[# Owner = payloadArg(0) #]
+				println("$name | owner = $Owner") color blue
+			}
+		}
+		//anche chi arriva a gioco in corso riceve subito lo stato attuale
+		updateResource [# Game.lifestate(stato(), Owner, Period) #]
+	}
+	Goto running if [# Running #] else stopped
+
+	State handleLeave{
+		onMsg( leave : leave(C) ){
+			if [# fromOwner( payloadArg(0) ) #]{                   //D9
+				[# Owner   = "none"
+				   Running = false
+				#]
+				println("$name | l'owner se ne va: gioco fermo, proprieta' libera") color blue
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	State handleCell{
+		onMsg( cell : cell(C,R,K) ){
+			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D14
+				[# Game.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() ) #]
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	State handleStart{
+		onMsg( start : start(C) ){
+			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D6
+				[# Running = true #]
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	State handleStop{
+		onMsg( stop : stop(C) ){
+			if [# fromOwner( payloadArg(0) ) && Running #]{
+				[# Running = false #]
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	State handleClear{
+		onMsg( clear : clear(C) ){
+			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D7
+				[# Game.clear() #]
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	State handlePeriod{
+		onMsg( period : period(C,T) ){
+			if [# fromOwner( payloadArg(0) ) #]{                     //D4
+				[# Period = payloadArg(1).toLong().coerceIn(50L, 5000L) #]
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
+
+	State handleExit{
+		onMsg( exit : exit(C) ){
+			if [# fromOwner( payloadArg(0) ) #]{                     //D8
+				println("$name | EXIT richiesto dall'owner: il servizio termina") color red
+				[# Running = false #]
+				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				delay 500   //lascia partire l'ultimo aggiornamento verso le pagine
+				[# System.exit(0) #]
+			}
+		}
+	}
+	Goto running if [# Running #] else stopped
 }

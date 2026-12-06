@@ -29,15 +29,247 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
 		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		
+			   val N        = conwaylifeservice.LifeSupport.sizeFromEnv()   //D1
+			   val Game     = conwaylifeservice.LifeSupport(N)
+			   var Owner    = "none"
+			   var Running  = false
+			   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
+		
+			   fun fromOwner( c : String ) : Boolean = (c == Owner)
+			   fun stato() : String = if( Running ) "running" else "stopped"
 		return { //this:ActionBasciFsm
 				state("s0") { //this:State
 					action { //it:State
-						CommUtils.outblue("$name STARTS")
+						CommUtils.outblue("$name STARTS N=$N")
+						updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+						)
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
 					}	 	 
+					 transition( edgeName="goto",targetState="stopped", cond=doswitch() )
+				}	 
+				state("stopped") { //this:State
+					action { //it:State
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition(edgeName="t00",targetState="handleJoin",cond=whenDispatch("join"))
+					transition(edgeName="t01",targetState="handleLeave",cond=whenDispatch("leave"))
+					transition(edgeName="t02",targetState="handleCell",cond=whenDispatch("cell"))
+					transition(edgeName="t03",targetState="handleStart",cond=whenDispatch("start"))
+					transition(edgeName="t04",targetState="handleStop",cond=whenDispatch("stop"))
+					transition(edgeName="t05",targetState="handleClear",cond=whenDispatch("clear"))
+					transition(edgeName="t06",targetState="handlePeriod",cond=whenDispatch("period"))
+					transition(edgeName="t07",targetState="handleExit",cond=whenDispatch("exit"))
+				}	 
+				state("running") { //this:State
+					action { //it:State
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+				 	 		stateTimer = TimerActor("timer_running", 
+				 	 					  scope, context!!, "local_tout_"+name+"_running", Period.toLong(), name )  //OCT2023; Nov2026: owner=name
+					}	 	 
+					 transition(edgeName="t08",targetState="nextGen",cond=whenTimeout("local_tout_"+name+"_running"))   
+					transition(edgeName="t09",targetState="handleJoin",cond=whenDispatch("join"))
+					transition(edgeName="t010",targetState="handleLeave",cond=whenDispatch("leave"))
+					transition(edgeName="t011",targetState="handleCell",cond=whenDispatch("cell"))
+					transition(edgeName="t012",targetState="handleStart",cond=whenDispatch("start"))
+					transition(edgeName="t013",targetState="handleStop",cond=whenDispatch("stop"))
+					transition(edgeName="t014",targetState="handleClear",cond=whenDispatch("clear"))
+					transition(edgeName="t015",targetState="handlePeriod",cond=whenDispatch("period"))
+					transition(edgeName="t016",targetState="handleExit",cond=whenDispatch("exit"))
+				}	 
+				state("nextGen") { //this:State
+					action { //it:State
+						 val Changed = Game.step()
+								   if( ! Changed || Game.isEmpty() ) Running = false        //D5: stabile o vuota
+						updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+						)
+						if(  ! Running  
+						 ){CommUtils.outmagenta("$name | gen ${Game.gen}: griglia vuota o stabile, gioco fermo")
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleJoin") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "join" && checkMsgContent( Term.createTerm("join(C)"), Term.createTerm("join(C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  Owner == "none"  
+								 ){ Owner = payloadArg(0)  
+								CommUtils.outblue("$name | owner = $Owner")
+								}
+						}
+						updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+						)
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleLeave") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "leave" && checkMsgContent( Term.createTerm("leave(C)"), Term.createTerm("leave(C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) )  
+								 ){ Owner   = "none"
+												   Running = false
+								CommUtils.outblue("$name | l'owner se ne va: gioco fermo, proprieta' libera")
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleCell") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "cell" && checkMsgContent( Term.createTerm("cell(C,R,K)"), Term.createTerm("cell(C,R,K)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) ) && ! Running  
+								 ){ Game.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() )  
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleStart") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "start" && checkMsgContent( Term.createTerm("start(C)"), Term.createTerm("start(C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) ) && ! Running  
+								 ){ Running = true  
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleStop") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "stop" && checkMsgContent( Term.createTerm("stop(C)"), Term.createTerm("stop(C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) ) && Running  
+								 ){ Running = false  
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleClear") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "clear" && checkMsgContent( Term.createTerm("clear(C)"), Term.createTerm("clear(C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) ) && ! Running  
+								 ){ Game.clear()  
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handlePeriod") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "period" && checkMsgContent( Term.createTerm("period(C,T)"), Term.createTerm("period(C,T)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) )  
+								 ){ Period = payloadArg(1).toLong().coerceIn(50L, 5000L)  
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
+				}	 
+				state("handleExit") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "exit" && checkMsgContent( Term.createTerm("exit(C)"), Term.createTerm("exit(C)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								if(  fromOwner( payloadArg(0) )  
+								 ){CommUtils.outred("$name | EXIT richiesto dall'owner: il servizio termina")
+								 Running = false  
+								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								)
+								delay(500) 
+								 System.exit(0)  
+								}
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="running", cond=doswitchGuarded({ Running  
+					}) )
+					transition( edgeName="goto",targetState="stopped", cond=doswitchGuarded({! ( Running  
+					) }) )
 				}	 
 			}
 		}

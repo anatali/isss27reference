@@ -1,4 +1,4 @@
 System conwaylifedomain
 ModelFor Draft: conwaylifedomain
 
-Context ctxconwaylife ip [host="localhost" port=8444]
+Context ctxconwaylifedomain ip [host="localhost" port=8945]
