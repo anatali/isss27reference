@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le celle di Life come «quanti di spazio»? Una valutazione critica</title>
+<style>
+  :root { --ink:#1B2329; --body:#33414B; --muted:#56636D; --line:#C9D3DA;
+          --bg:#FFFFFF; --panel:#F3F6F8; --accent:#1D5B78; --warn:#8A3B12; }
+  body { margin:0; background:var(--bg); color:var(--body);
+         font:17px/1.6 "IBM Plex Sans", "Segoe UI", Arial, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:40px 28px 80px; }
+  h1 { font-size:30px; line-height:1.25; color:var(--ink); margin:0 0 8px; }
+  h2 { font-size:22px; color:var(--ink); margin:44px 0 10px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; color:var(--ink); margin:26px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 28px; }
+  p { margin:10px 0; }
+  a { color:var(--accent); }
+  code, .mono { font-family:"JetBrains Mono", Consolas, "Courier New", monospace; font-size:15px; }
+  table { border-collapse:collapse; width:100%; margin:14px 0; font-size:15.5px; }
+  th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); color:var(--ink); }
+  .note { border-left:3px solid var(--accent); background:var(--panel); padding:10px 14px; margin:16px 0; font-size:15.5px; }
+  .note b.t { display:block; color:var(--ink); margin-bottom:2px; }
+  .warn { border-left-color:var(--warn); }
+  .thesis { border:1px solid var(--line); padding:14px 18px; margin:16px 0; }
+  figure { margin:20px 0; }
+  figcaption { font-size:14.5px; color:var(--muted); margin-top:6px; }
+  ol.refs { font-size:15px; padding-left:22px; }
+  ol.refs li { margin:6px 0; }
+  .verdict td:first-child { white-space:nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Le celle di Life come «quanti di spazio»?</h1>
+<p class="sub">Un’analogia fra il gioco di Conway e lo spazio granulare della gravità quantistica a loop · chi ha espresso idee simili · valutazione critica · ISS 2026-27</p>
+
+<h2>1. La tesi</h2>
+<div class="thesis">
+<p>Le celle di Life sono «entità» di un dominio astratto il cui stato è determinato <b>in modo relazionale</b>: la regola lega lo stato di una cella a quello delle celle vicine.</p>
+<p>Nel capitolo 5 di <i>La realtà non è come ci appare</i> (Raffaello Cortina, 2014) Carlo Rovelli descrive lo spazio come una rete di <b>volumi</b> discreti, separati e insieme connessi da <b>link</b> che corrispondono ad <b>aree</b>; ciò che percepiamo come spazio è la collezione di questi volumi e link.</p>
+<p>Proposta: le celle di Life come «volumi», le regole come «link»; ogni figura visibile nella griglia come uno dei possibili «spazi» generati da una configurazione iniziale.</p>
+</div>
+<p>La tesi contiene un’intuizione corretta e una mappatura da correggere. Le sezioni seguenti ricostruiscono il riferimento fisico (§2), elencano chi ha sviluppato idee affini (§3), separano ciò che regge da ciò che non regge (§4–§6) e propongono una riformulazione più precisa, con un riflesso sul modello software di <i>conwaylifedomain</i> (§7).</p>
+
+<h2>2. Il riferimento: lo spazio come rete di quanti</h2>
+<p>Nella gravità quantistica a loop (in inglese <i>Loop Quantum Gravity</i>, LQG) gli stati quantistici della geometria sono descritti da <b>reti di spin</b> (<i>spin networks</i>): grafi i cui <b>nodi</b> rappresentano quanti di volume e i cui <b>link</b> rappresentano le superfici che separano due volumi adiacenti, con un’area quantizzata. Rovelli lo formula così: i nodi stanno al centro delle celle di una decomposizione dello spazio e il loro «colore» fissa il volume; i link tagliano le facce fra celle e il loro colore <i>j</i> fissa l’area della faccia (Rovelli 1998, citato in <a href="https://arxiv.org/abs/1101.1835">Wüthrich, arXiv:1101.1835</a>).</p>
+<p>La discretezza non è un’ipotesi aggiunta: segue dal calcolo degli spettri degli operatori di area e volume, che risultano discreti (<a href="https://arxiv.org/abs/gr-qc/9411005">Rovelli e Smolin, <i>Discreteness of area and volume in quantum gravity</i>, Nucl. Phys. B 442, 1995</a>).</p>
+<div class="note"><b class="t">Due punti essenziali per l’analogia</b>
+(a) I nodi <b>non stanno nello spazio</b>: sono lo spazio. La rete non è disegnata su un supporto preesistente; le relazioni di adiacenza sono esse stesse il contenuto geometrico.
+(b) Le reti di spin non sono oggetti concreti come particelle: descrivono il modo in cui il campo gravitazionale interagisce, come i quanti di energia di un oscillatore (Rovelli 2004, citato nello stesso lavoro). Lo stato generico è una <b>sovrapposizione quantistica</b> di reti diverse.</div>
+
+<h2>3. Chi ha espresso visioni affini</h2>
+<p>L’idea che spazio, materia e leggi emergano da elementi discreti in relazione locale ha una lunga storia. Due famiglie vanno distinte, perché la differenza fra loro è esattamente il punto critico della tesi.</p>
+
+<h3>3.1 Automi cellulari su un reticolo fisso («fisica digitale»)</h3>
+<table>
+<tr><th>Autore, anno</th><th>Idea</th><th>Rapporto con la tesi</th></tr>
+<tr><td>Konrad Zuse, <a href="https://philarchive.org/archive/ZUSRR"><i>Rechnender Raum</i></a>, 1969</td><td>L’universo come calcolo eseguito da un automa cellulare o da una macchina discreta; mette in dubbio che le leggi fisiche siano continue.</td><td>Il primo a pensare lo spazio come «spazio che calcola»: le celle sono lo spazio.</td></tr>
+<tr><td>Edward Fredkin, <i>Digital Mechanics</i>, Physica D 45, 1990</td><td>Gli elementi di base sono <b>la cella e le regole</b>; le particelle sono configurazioni stabili su un volume di spazio-tempo (<a href="https://people.duke.edu/~ng46/meteorites/nc-meteorites/Ed%20Fredkin%20-%20A%20New%20Cosmogony.pdf">Fredkin, <i>A New Cosmogony</i></a>).</td><td>Vicinissimo alla tesi, ma con una lettura diversa delle figure: per Fredkin glider e simili sono <b>particelle</b>, non spazi.</td></tr>
+<tr><td>Toffoli e Margolus, <a href="https://people.csail.mit.edu/nhm/ica.pdf"><i>Invertible cellular automata</i></a>, Physica D 45, 1990</td><td>Automi cellulari reversibili come modelli discreti di spazio, tempo, località e reversibilità microscopica.</td><td>Mostrano che cosa serve aggiungere a Life (reversibilità) per avvicinarsi alla fisica.</td></tr>
+<tr><td>Gerard ’t Hooft, <a href="https://link.springer.com/book/10.1007/978-3-319-41285-6"><i>The Cellular Automaton Interpretation of Quantum Mechanics</i></a>, 2016</td><td>Una teoria classica e deterministica (un automa) sotto la meccanica quantistica, conciliata con Bell tramite il «superdeterminismo».</td><td>Mostra il costo di partire da un automa classico: la meccanica quantistica va ricostruita.</td></tr>
+</table>
+
+<h3>3.2 Lo spazio stesso come rete dinamica</h3>
+<table>
+<tr><th>Autore, anno</th><th>Idea</th><th>Rapporto con la tesi</th></tr>
+<tr><td>Bombelli, Lee, Meyer, Sorkin, <a href="https://doi.org/10.1103/PhysRevLett.59.521"><i>Space-time as a causal set</i></a>, PRL 59, 1987</td><td>Lo spazio-tempo alle scale minime è un insieme discreto con un ordine parziale (prima/dopo); motto: «ordine + numero = geometria».</td><td>La geometria emerge dalle sole relazioni e dal conteggio degli elementi; non c’è reticolo di fondo.</td></tr>
+<tr><td>Konopka, Markopoulou, Smolin, <a href="https://arxiv.org/abs/hep-th/0611197"><i>Quantum Graphity</i></a>, 2006</td><td>Lo stato è un grafo dinamico su N vertici; ad alta energia è molto connesso e senza località, a bassa energia emergono località e geometria («geometrogenesi»).</td><td>Realizza ciò che in Life manca: è il grafo dei vicini a evolvere.</td></tr>
+<tr><td>Manfred Requardt, <a href="https://arxiv.org/abs/1501.00391">reti cellulari strutturalmente dinamiche</a> (rassegna 2015)</td><td>Reti di nodi e legami in cui anche i legami nascono e muoiono.</td><td>Esplicito: da un automa cellulare su un reticolo statico e rigido non ci si può aspettare l’emergenza dello spazio-tempo.</td></tr>
+<tr><td>Stephen Wolfram, <i>A New Kind of Science</i> 2002; <a href="https://www.wolframphysics.org/technical-introduction/">Physics Project</a>, 2020</td><td>Lo spazio è un ipergrafo di relazioni astratte fra punti astratti, riscritto da regole semplici.</td><td>La critica più diretta: gli automi cellulari contengono troppa struttura predefinita, una griglia rigida e una separazione esplicita fra spazio e stato delle celle (<a href="https://arxiv.org/abs/2004.14810">Gorard, arXiv:2004.14810</a>).</td></tr>
+</table>
+
+<h3>3.3 Il versante filosofico</h3>
+<p>La relazionalità dello spazio risale a Leibniz (lo spazio come ordine delle coesistenze) ed è il cuore filosofico della LQG. Su Life in particolare, Daniel Dennett (<i>Real Patterns</i>, Journal of Philosophy, 1991) ha usato proprio il gioco per discutere in che senso le figure siano «reali» (vedi il deck sul dominio di Life). Che io sappia, nessun lavoro pubblicato propone in forma esplicita la corrispondenza «celle di Life = nodi di una rete di spin»; la tesi va quindi confrontata con le famiglie sopra.</p>
+
+<h2>4. Che cosa regge</h2>
+<h3>4.1 Lo spazio di Life è davvero definito da relazioni</h3>
+<p>La regola B3/S23 non usa le coordinate: per decidere il destino di una cella conta solo quante delle sue otto vicine sono vive. Le coordinate (r, c) servono a noi per disegnare. Lo si è visto nel deck sul dominio: scrivendo la griglia come array monodimensionale (k = r·N + c) la dinamica resta identica, ma le figure diventano invisibili. Lo «spazio» di Life è il <b>grafo di vicinanza</b>; la griglia disegnata è solo una sua immersione nel piano, quella che rende le regolarità riconoscibili all’occhio.</p>
+<h3>4.2 Località e velocità massima</h3>
+<p>Un’informazione si propaga al più di una cella per generazione: in Life esiste un «cono di luce», come in relatività. È la proprietà che tutte le proposte del §3 considerano irrinunciabile.</p>
+<h3>4.3 Il ruolo dell’osservatore</h3>
+<p>Per Rovelli ciò che percepiamo come spazio continuo è un’approssimazione a grande scala della rete. In Life le figure sono regolarità che emergono a una scala più grande della cella e diventano visibili solo con una rappresentazione adatta. La struttura del ragionamento, «discreto e relazionale sotto, continuo e strutturato per chi osserva», è la stessa.</p>
+
+<h2>5. Che cosa va corretto: le regole non sono i link</h2>
+<p>Nella LQG i link fanno parte dello <b>stato</b>: portano un numero quantico (lo spin <i>j</i>) che fissa un’area. La <b>dinamica</b> è un’altra cosa: è ciò che fa passare da una rete a un’altra (nelle formulazioni covarianti, le «spin foam»). La corrispondenza coerente è quindi:</p>
+<table>
+<tr><th>Rete di spin (LQG)</th><th>Life</th><th>Commento</th></tr>
+<tr><td>nodo (quanto di volume)</td><td>cella</td><td>regge</td></tr>
+<tr><td>link (quanto di area fra due volumi)</td><td>relazione di vicinanza (le 8 vicine)</td><td>non la regola: la <b>relazione</b> su cui la regola agisce</td></tr>
+<tr><td>numeri quantici su nodi e link</td><td>stato della cella (viva/morta)</td><td>in Life lo stato sta solo sui nodi; i link non hanno stato</td></tr>
+<tr><td>dinamica (transizione fra reti)</td><td>regola B3/S23</td><td>qui la regola trova il suo posto</td></tr>
+</table>
+
+<h2>6. Che cosa non regge</h2>
+<h3>6.1 In Life il grafo è fisso; in LQG il grafo è la geometria</h3>
+<p>È la differenza decisiva. In Life la relazione di vicinanza è stabilita una volta per tutte: ogni cella ha sempre le stesse otto vicine, qualunque cosa accada. Cambia solo lo stato delle celle. Nella LQG è la rete stessa, cioè chi è adiacente a chi e con quale area, a essere il campo gravitazionale dinamico (la proprietà detta <i>indipendenza dallo sfondo</i>). Life somiglia quindi a un campo su un reticolo fisso, non allo spazio di Rovelli. È esattamente la critica di Wolfram e di Requardt al §3.2.</p>
+
+<figure>
+<svg viewBox="0 0 860 260" width="100%" role="img" aria-label="Tre grafi: reticolo fisso di Life, rete di spin irregolare, grafo delle celle vive">
+  <style>.t{font:14px Arial,sans-serif;fill:#33414B}.h{font:600 15px Arial,sans-serif;fill:#1B2329}</style>
+  <!-- (a) reticolo fisso -->
+  <text x="20" y="22" class="h">(a) Life: reticolo fisso</text>
+  <g stroke="#C9D3DA" stroke-width="1.5">
+    <line x1="40" y1="60" x2="200" y2="60"/><line x1="40" y1="100" x2="200" y2="100"/><line x1="40" y1="140" x2="200" y2="140"/><line x1="40" y1="180" x2="200" y2="180"/><line x1="40" y1="220" x2="200" y2="220"/>
+    <line x1="40" y1="60" x2="40" y2="220"/><line x1="80" y1="60" x2="80" y2="220"/><line x1="120" y1="60" x2="120" y2="220"/><line x1="160" y1="60" x2="160" y2="220"/><line x1="200" y1="60" x2="200" y2="220"/>
+    <line x1="40" y1="60" x2="200" y2="220"/><line x1="200" y1="60" x2="40" y2="220"/><line x1="40" y1="140" x2="120" y2="60"/><line x1="120" y1="220" x2="200" y2="140"/><line x1="40" y1="140" x2="120" y2="220"/><line x1="120" y1="60" x2="200" y2="140"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#56636D" stroke-width="1.5">
+    <circle cx="40" cy="60" r="6"/><circle cx="80" cy="60" r="6"/><circle cx="120" cy="60" r="6"/><circle cx="160" cy="60" r="6"/><circle cx="200" cy="60" r="6"/>
+    <circle cx="40" cy="100" r="6"/><circle cx="80" cy="100" r="6"/><circle cx="160" cy="100" r="6"/><circle cx="200" cy="100" r="6"/>
+    <circle cx="40" cy="140" r="6"/><circle cx="200" cy="140" r="6"/>
+    <circle cx="40" cy="180" r="6"/><circle cx="80" cy="180" r="6"/><circle cx="120" cy="180" r="6"/><circle cx="160" cy="180" r="6"/><circle cx="200" cy="180" r="6"/>
+    <circle cx="40" cy="220" r="6"/><circle cx="80" cy="220" r="6"/><circle cx="120" cy="220" r="6"/><circle cx="160" cy="220" r="6"/><circle cx="200" cy="220" r="6"/>
+  </g>
+  <g fill="#1D5B78"><circle cx="80" cy="140" r="7"/><circle cx="120" cy="140" r="7"/><circle cx="160" cy="140" r="7"/><circle cx="120" cy="100" r="7"/></g>
+  <text x="20" y="250" class="t">cambia lo stato dei nodi, non i legami</text>
+  <!-- (b) rete di spin -->
+  <text x="300" y="22" class="h">(b) LQG: la rete è la geometria</text>
+  <g stroke="#1D5B78" stroke-width="2">
+    <line x1="330" y1="80" x2="420" y2="60"/><line x1="420" y1="60" x2="500" y2="110"/><line x1="330" y1="80" x2="380" y2="160"/><line x1="380" y1="160" x2="500" y2="110"/><line x1="380" y1="160" x2="470" y2="210"/><line x1="500" y1="110" x2="540" y2="190"/><line x1="470" y1="210" x2="540" y2="190"/><line x1="420" y1="60" x2="380" y2="160"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#1B2329" stroke-width="1.5">
+    <circle cx="330" cy="80" r="8"/><circle cx="420" cy="60" r="8"/><circle cx="500" cy="110" r="8"/><circle cx="380" cy="160" r="8"/><circle cx="470" cy="210" r="8"/><circle cx="540" cy="190" r="8"/>
+  </g>
+  <g class="t"><text x="366" y="62">j=1</text><text x="465" y="78">j=½</text><text x="440" y="150">j=3/2</text><text x="512" y="216">j=1</text></g>
+  <text x="300" y="250" class="t">nodi = volumi, link = aree (spin j)</text>
+  <!-- (c) grafo dei vivi -->
+  <text x="610" y="22" class="h">(c) Life: grafo delle celle vive</text>
+  <g stroke="#8A3B12" stroke-width="2"><line x1="660" y1="140" x2="700" y2="140"/><line x1="700" y1="140" x2="740" y2="140"/><line x1="700" y1="100" x2="660" y2="140"/><line x1="700" y1="100" x2="700" y2="140"/><line x1="700" y1="100" x2="740" y2="140"/></g>
+  <g fill="#1D5B78"><circle cx="660" cy="140" r="7"/><circle cx="700" cy="140" r="7"/><circle cx="740" cy="140" r="7"/><circle cx="700" cy="100" r="7"/></g>
+  <text x="610" y="200" class="t">i legami fra celle vive nascono</text>
+  <text x="610" y="220" class="t">e muoiono: un grafo dinamico,</text>
+  <text x="610" y="240" class="t">ma ritagliato dal reticolo (a)</text>
+</svg>
+<figcaption>Figura 1. In (a) la struttura di vicinanza è data e immutabile; in (b) è il contenuto dinamico della teoria; (c) è la parte della tesi che si può salvare: il sottografo delle celle vive cambia nel tempo, ma i suoi legami possibili sono solo quelli di (a).</figcaption>
+</figure>
+
+<h3>6.2 Le figure sono «materia», non «spazi»</h3>
+<p>Due configurazioni diverse di Life sono due stati diversi <b>sullo stesso spazio</b>, non due spazi diversi. Un glider che attraversa la griglia somiglia a una particella, o meglio a un’eccitazione che si propaga come un’onda: nessuna cella si muove, si muove la forma. È la lettura di Fredkin (§3.1), che vede le particelle come configurazioni stabili. Nella LQG, al contrario, due reti di spin diverse sono davvero <b>due geometrie diverse</b>: volumi e aree differenti.</p>
+
+<h3>6.3 Classico contro quantistico</h3>
+<p>Life è classico e deterministico: in ogni generazione la griglia ha un solo stato. Gli stati della LQG sono in generale sovrapposizioni di reti, e la discretezza di aree e volumi è un risultato spettrale della quantizzazione, non un postulato. Ricavare la meccanica quantistica da un automa classico è possibile solo a costi concettuali elevati, come mostra il «superdeterminismo» di ’t Hooft.</p>
+
+<h3>6.4 Anisotropia e relatività</h3>
+<p>Il cono di luce di Life non è circolare ma <b>quadrato</b>: in una generazione si raggiunge qualunque cella a distanza 1 anche in diagonale (in matematica è la metrica di Chebyshev). Un reticolo fisso privilegia alcune direzioni. Un automa cellulare può riprodurre la relatività solo approssimativamente: l’invarianza di Lorentz non può valere esattamente su celle discrete, anche se la deviazione diventa inosservabile se le celle sono abbastanza piccole (Toffoli, discusso in <a href="https://arxiv.org/abs/1807.10826"><i>The Computable Universe</i>, arXiv:1807.10826</a>). La LQG evita il problema perché non ha un reticolo di fondo; gli insiemi causali lo evitano distribuendo gli elementi a caso invece che su una griglia regolare.</p>
+
+<h2>7. Una riformulazione più solida, e il suo riflesso sul software</h2>
+<p>La tesi diventa difendibile se si riformula così:</p>
+<div class="thesis">
+<p><b>Life è una dinamica relazionale su uno spazio fisso.</b> Le celle sono i nodi, la vicinanza è il link, la regola è la dinamica. Le figure sono regolarità della materia, non dello spazio. Il passo che porta da Life allo spazio di Rovelli è rendere dinamica anche la relazione di vicinanza: è il passo compiuto dalla quantum graphity, dalle reti di Requardt e dai modelli a ipergrafo di Wolfram.</p>
+</div>
+<p>Il sottografo delle celle vive (figura 1c) mostra in piccolo che cosa significherebbe. Per l’R-pentomino, contando come legame ogni coppia di celle vive adiacenti:</p>
+<table>
+<tr><th>Generazione</th><th>0</th><th>10</th><th>50</th><th>100</th><th>500</th><th>1000</th><th>1103</th></tr>
+<tr><td>celle vive (nodi)</td><td>5</td><td>11</td><td>64</td><td>121</td><td>174</td><td>156</td><td>116</td></tr>
+<tr><td>legami fra celle vive</td><td>7</td><td>17</td><td>132</td><td>170</td><td>233</td><td>168</td><td>134</td></tr>
+<tr><td>componenti connesse</td><td>1</td><td>1</td><td>5</td><td>19</td><td>25</td><td>36</td><td>25</td></tr>
+</table>
+<p class="mono" style="font-size:14px;color:var(--muted)">Calcolo eseguito su piano illimitato; alla generazione 1103 la configurazione si stabilizza con 116 celle, come riportato in letteratura.</p>
+<p>La «topologia dei vivi» cambia davvero: un unico pezzo connesso si frammenta in decine di componenti. Ma i legami possibili restano quelli del reticolo: è una geometria emergente <b>vincolata da uno sfondo</b>, non indipendente da esso.</p>
+
+<div class="note"><b class="t">Riflesso sul modello del dominio</b>
+In <span class="mono">conwaylifedomain</span> la geometria è scritta dentro la regola: <span class="mono">Life.countNeighbors</span> scorre gli scarti da −1 a +1 su righe e colonne. Il reticolo è quindi una decisione implicita del codice, non un elemento del modello. Applicando il DIP anche qui, la vicinanza diventerebbe un’astrazione propria (per esempio un’interfaccia che, data una cella, restituisce le sue vicine), e la stessa regola B3/S23 potrebbe girare su un toro, su un esagono o su un grafo qualsiasi. Un modello in cui la regola riscrive anche il grafo sarebbe, in piccolo, un modello alla Wolfram. È un esempio concreto di come una scelta di modellazione renda visibile, o nasconda, che cosa nel sistema è «spazio».</div>
+
+<h2>8. Valutazione complessiva</h2>
+<table class="verdict">
+<tr><th>Aspetto della tesi</th><th>Valutazione</th></tr>
+<tr><td>stato determinato in modo relazionale</td><td>corretto: la regola usa solo la relazione di vicinanza</td></tr>
+<tr><td>celle come «volumi»</td><td>accettabile come analogia: celle e nodi sono entrambi unità discrete senza struttura interna</td></tr>
+<tr><td>regole come «link»</td><td>da correggere: il link corrisponde alla relazione di vicinanza; la regola corrisponde alla dinamica</td></tr>
+<tr><td>figure come «spazi»</td><td>non regge: le figure sono stati della materia su uno spazio fisso; si salva solo leggendo il sottografo delle celle vive</td></tr>
+<tr><td>valore didattico</td><td>alto, se si dichiara la differenza fra spazio fisso (Life, automi di Zuse e Fredkin) e spazio dinamico (LQG, insiemi causali, quantum graphity, Wolfram)</td></tr>
+</table>
+<p>In sintesi, Life non è un modello dello spazio di Rovelli, ma è un ottimo punto di partenza per capire che cosa gli manca: un grafo che evolve, la sovrapposizione quantistica e l’assenza di direzioni privilegiate. Ognuna di queste tre mancanze corrisponde a uno dei programmi di ricerca elencati al §3.</p>
+
+<h2>Riferimenti</h2>
+<ol class="refs">
+<li>C. Rovelli, <i>La realtà non è come ci appare. La struttura elementare delle cose</i>, Raffaello Cortina, 2014.</li>
+<li>C. Rovelli, L. Smolin, <a href="https://arxiv.org/abs/gr-qc/9411005"><i>Discreteness of area and volume in quantum gravity</i></a>, Nucl. Phys. B 442 (1995) 593.</li>
+<li>C. Rovelli, P. Upadhya, <a href="https://arxiv.org/abs/gr-qc/9806079"><i>Loop quantum gravity and quanta of space: a primer</i></a>, 1998.</li>
+<li>C. Wüthrich, <a href="https://arxiv.org/abs/1101.1835"><i>Raumzeitkonzeptionen in der Quantengravitation</i></a> (citazioni di Rovelli 1998 e 2004 sulle reti di spin).</li>
+<li>K. Zuse, <a href="https://philarchive.org/archive/ZUSRR"><i>Rechnender Raum</i></a>, Vieweg, 1969 (trad. <i>Calculating Space</i>, MIT, 1970).</li>
+<li>E. Fredkin, <i>Digital Mechanics</i>, Physica D 45 (1990) 254; <a href="https://people.duke.edu/~ng46/meteorites/nc-meteorites/Ed%20Fredkin%20-%20A%20New%20Cosmogony.pdf"><i>A New Cosmogony</i></a>, 1992.</li>
+<li>T. Toffoli, N. Margolus, <a href="https://people.csail.mit.edu/nhm/ica.pdf"><i>Invertible cellular automata: a review</i></a>, Physica D 45 (1990) 229.</li>
+<li>G. ’t Hooft, <a href="https://link.springer.com/book/10.1007/978-3-319-41285-6"><i>The Cellular Automaton Interpretation of Quantum Mechanics</i></a>, Springer, 2016 (<a href="https://arxiv.org/abs/1405.1548">arXiv:1405.1548</a>).</li>
+<li>L. Bombelli, J. Lee, D. Meyer, R. Sorkin, <a href="https://doi.org/10.1103/PhysRevLett.59.521"><i>Space-time as a causal set</i></a>, Phys. Rev. Lett. 59 (1987) 521.</li>
+<li>T. Konopka, F. Markopoulou, L. Smolin, <a href="https://arxiv.org/abs/hep-th/0611197"><i>Quantum Graphity</i></a>, 2006; T. Konopka, F. Markopoulou, S. Severini, <a href="https://arxiv.org/abs/0801.0861"><i>Quantum graphity: a model of emergent locality</i></a>, 2008.</li>
+<li>M. Requardt e coautori, <a href="https://arxiv.org/abs/1501.00391"><i>The structurally dynamic cellular network and quantum graphity approaches to quantum gravity and quantum geometry</i></a>, 2015.</li>
+<li>S. Wolfram, <a href="https://www.wolframphysics.org/technical-introduction/"><i>A Class of Models with the Potential to Represent Fundamental Physics</i></a>, 2020; J. Gorard, <a href="https://arxiv.org/abs/2004.14810"><i>Some relativistic and gravitational properties of the Wolfram model</i></a>, 2020.</li>
+<li><a href="https://arxiv.org/abs/1807.10826"><i>The Computable Universe: from prespace metaphysics to discrete quantum mechanics</i></a> (discussione di Toffoli sull’invarianza di Lorentz negli automi cellulari).</li>
+<li>D. C. Dennett, <i>Real Patterns</i>, Journal of Philosophy 88 (1991) 27–51.</li>
+</ol>
+
+</main>
+</body>
+</html>

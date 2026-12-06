@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalle celle-attori alle regole di riscrittura della vicinanza</title>
+<style>
+  :root { --ink:#1B2329; --body:#33414B; --muted:#56636D; --line:#C9D3DA;
+          --panel:#F3F6F8; --accent:#1D5B78; --warn:#8A3B12; }
+  body { margin:0; background:#FFFFFF; color:var(--body);
+         font:17px/1.6 "IBM Plex Sans", "Segoe UI", Arial, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:40px 28px 80px; }
+  h1 { font-size:30px; line-height:1.25; color:var(--ink); margin:0 0 8px; }
+  h2 { font-size:22px; color:var(--ink); margin:44px 0 10px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; color:var(--ink); margin:26px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 28px; }
+  a { color:var(--accent); }
+  code, .mono { font-family:"JetBrains Mono", Consolas, "Courier New", monospace; font-size:15px; }
+  pre { background:var(--panel); border:1px solid var(--line); padding:12px 16px; overflow-x:auto;
+        font:15px/1.45 "JetBrains Mono", Consolas, "Courier New", monospace; color:var(--ink); }
+  table { border-collapse:collapse; width:100%; margin:14px 0; font-size:15.5px; }
+  th, td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); color:var(--ink); }
+  .note { border-left:3px solid var(--accent); background:var(--panel); padding:10px 14px; margin:16px 0; font-size:15.5px; }
+  .note b.t { display:block; color:var(--ink); margin-bottom:2px; }
+  .warn { border-left-color:var(--warn); }
+  .box { border:1px solid var(--line); padding:12px 18px; margin:16px 0; }
+  figure { margin:20px 0; }
+  figcaption { font-size:14.5px; color:var(--muted); margin-top:6px; }
+  ol.refs { font-size:15px; padding-left:22px; } ol.refs li { margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Dalle celle-attori alle regole che riscrivono la vicinanza</h1>
+<p class="sub">Un modello qak di Life senza griglia, e il passo verso un modello «alla Wolfram»: esempi di regole, che cosa si può capire, come realizzarlo con attori · ISS 2026-27</p>
+
+<div class="box">
+<p><b>In breve.</b> Il passo è possibile e ha senso. Nel modello attuale la geometria non è sparita: si è spostata nei <b>nomi</b> delle celle (<span class="mono">cellIJ</span>). Il primo passo è trasformarla in un <b>dato</b>, cioè in una rubrica di vicini posseduta da ogni attore. A quel punto le regole che riscrivono la rubrica sono semplici da scrivere (§2). Un modello così non è solo un simulatore di uno spazio dato: <b>genera</b> spazi di cui si possono misurare proprietà come la dimensione (§3). Per un corso di sistemi distribuiti offre anche un terzo frutto, forse il più solido: l’analogia fra il grafo causale di questi modelli e la relazione di causalità fra eventi nei sistemi a messaggi (§4).</p>
+</div>
+
+<h2>1. Il punto di partenza: la geometria nascosta nei nomi</h2>
+<p>Nel modello qak ogni cella è un attore e comunica con le vicine solo per messaggi: non esiste un oggetto «griglia». È già un passo importante rispetto a <span class="mono">conwaylifedomain</span>, dove la griglia è una matrice e la vicinanza è il ciclo da −1 a +1 in <span class="mono">Life.countNeighbors</span>.</p>
+<p>La griglia però è rientrata da un’altra parte: il nome <span class="mono">cellIJ</span> contiene due coordinate, e l’attore calcola i nomi dei vicini facendo aritmetica sugli indici. La convenzione dei nomi <b>è</b> il reticolo. Finché la vicinanza si ricava dai nomi, non la si può cambiare senza cambiare i nomi.</p>
+<div class="note"><b class="t">Passo 0: la vicinanza come stato dell’attore</b>
+Ogni attore riceve all’avvio una <b>rubrica</b>: l’elenco dei nomi dei suoi vicini. I nomi diventano etichette opache (<span class="mono">n17</span>, <span class="mono">n42</span>): nessuna regola li interpreta. La rubrica iniziale può ancora essere costruita da un reticolo, ma da quel momento è un dato che i messaggi possono modificare. È l’equivalente, nella programmazione, dell’indipendenza dallo sfondo: un attore conosce soltanto i propri legami.</div>
+<p>Servono due capacità del linguaggio: inviare un messaggio a un destinatario il cui nome sta in una variabile, e creare attori durante l’esecuzione (per le regole che creano nodi, §2). qak le offre entrambe; il §4.4 mostra come.</p>
+
+<h2>2. Esempi di regole di riscrittura</h2>
+<h3>2.1 La notazione</h3>
+<p>Nei modelli di Wolfram lo stato è un insieme di relazioni. Una relazione binaria <span class="mono">{x,y}</span> è un legame fra due nodi. Una regola dice: «dove trovi questo gruppo di relazioni, sostituiscilo con quest’altro». Le lettere sono variabili che si legano ai nodi trovati; una lettera che compare solo a destra (di solito <span class="mono">w</span> o <span class="mono">z</span>) indica un nodo nuovo. Per esempio <span class="mono">{{x,y}} → {{x,y},{y,z}}</span> significa: per ogni legame da x a y, mantienilo e aggiungi un nuovo nodo z legato a y (<a href="https://arxiv.org/abs/2408.09342">esempio discusso in arXiv:2408.09342</a>).</p>
+
+<h3>2.2 Quattro regole, dalla più semplice</h3>
+<table>
+<tr><th></th><th>Regola</th><th>In parole</th><th>Che spazio produce</th></tr>
+<tr><td><b>R1</b></td><td class="mono">{{x,y}} → {{x,y},{y,z}}</td><td>ogni legame fa nascere un nodo nuovo attaccato alla sua estremità</td><td>un albero: niente cicli, nessuna dimensione definita (§3)</td></tr>
+<tr><td><b>R2</b></td><td class="mono">{{x,y},{x,z}} → {{x,z},{x,w},{y,w},{z,w}}</td><td>due legami uscenti dallo stesso nodo diventano quattro legami con un nodo nuovo w al centro</td><td>una rete che su scala locale si comporta come una superficie (dimensione circa 2)</td></tr>
+<tr><td><b>R3</b></td><td>scambio di diagonale («flip»)</td><td>in due triangoli adiacenti x-y-z e x-z-u, il legame x-z è sostituito da y-u</td><td>il numero di nodi non cambia; cambia come sono legati, cioè la «curvatura» locale</td></tr>
+<tr><td><b>R4</b></td><td>regola accoppiata a Life (proposta)</td><td>quando una cella nasce, i suoi tre vicini vivi si legano fra loro</td><td>la «materia» modifica la geometria; da esplorare</td></tr>
+</table>
+<p>R2 è una delle regole studiate nel progetto di Wolfram, a partire da due anelli su un solo nodo (<a href="https://www.wolframcloud.com/obj/wolframphysics/WorkingMaterial/2020/SpacetimeGraphs-01.nb">quaderno del Wolfram Physics Project</a>). R3 è la mossa elementare delle triangolazioni dinamiche, usate anche in un programma di gravità quantistica (le <i>Causal Dynamical Triangulations</i> di Ambjørn e Loll). R4 è un esempio mio, per mostrare dove si apre la domanda interessante.</p>
+
+<figure>
+<svg viewBox="0 0 860 210" width="100%" role="img" aria-label="Regola R2: due legami uscenti da x diventano quattro legami con un nuovo nodo w">
+  <style>.t{font:15px Arial,sans-serif;fill:#33414B}.n{font:600 15px Arial,sans-serif;fill:#1B2329}.h{font:600 15px Arial,sans-serif;fill:#1B2329}</style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#56636D"/></marker></defs>
+  <text x="20" y="22" class="h">prima</text>
+  <g stroke="#1D5B78" stroke-width="2.5" marker-end="url(#a)"><line x1="110" y1="110" x2="45" y2="170"/><line x1="110" y1="110" x2="180" y2="170"/></g>
+  <g fill="#FFFFFF" stroke="#1B2329" stroke-width="1.5"><circle cx="110" cy="105" r="14"/><circle cx="40" cy="175" r="14"/><circle cx="185" cy="175" r="14"/></g>
+  <g class="n"><text x="105" y="110">x</text><text x="35" y="180">y</text><text x="180" y="180">z</text></g>
+  <line x1="270" y1="120" x2="360" y2="120" stroke="#56636D" stroke-width="2" marker-end="url(#a)"/>
+  <text x="285" y="105" class="t">R2</text>
+  <text x="420" y="22" class="h">dopo</text>
+  <g stroke="#1D5B78" stroke-width="2.5" marker-end="url(#a)">
+    <line x1="530" y1="60" x2="650" y2="160"/><line x1="530" y1="60" x2="530" y2="115"/><line x1="445" y1="165" x2="515" y2="130"/><line x1="650" y1="165" x2="545" y2="130"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#1B2329" stroke-width="1.5"><circle cx="530" cy="55" r="14"/><circle cx="440" cy="170" r="14"/><circle cx="655" cy="170" r="14"/></g>
+  <circle cx="530" cy="125" r="14" fill="#F3E3D8" stroke="#8A3B12" stroke-width="1.5"/>
+  <g class="n"><text x="525" y="60">x</text><text x="435" y="175">y</text><text x="650" y="175">z</text><text x="523" y="130">w</text></g>
+  <text x="700" y="110" class="t">w è un nodo nuovo:</text>
+  <text x="700" y="130" class="t">legami x→z, x→w,</text>
+  <text x="700" y="150" class="t">y→w, z→w</text>
+</svg>
+<figcaption>Figura 1. Un’applicazione di R2. I legami sono orientati; nella misura delle distanze (§3) si possono considerare non orientati. Applicando R2 a tutte le coppie disgiunte, passo dopo passo, la rete cresce.</figcaption>
+</figure>
+
+<div class="note warn"><b class="t">Una regola di Life su un grafo qualsiasi</b>
+B3/S23 presuppone che ogni cella abbia esattamente 8 vicini: «nasce con 3» ha senso perché 3 è una parte precisa di 8. Su una rete in cui il numero di vicini varia (dopo R1, R2, R3), la regola va riformulata, per esempio in termini di frazione di vicini vivi. Senza questa scelta, accoppiare Life a una geometria dinamica cambia il gioco in modo non controllato.</div>
+
+<h2>3. Che cosa si può capire: simulatore, proprietà, altro</h2>
+<h3>3.1 (a) Solo un simulatore di uno spazio?</h3>
+<p>No, e la distinzione è importante. Un simulatore riproduce uno spazio già noto (il piano, il toro). Un modello a riscrittura <b>non riceve</b> uno spazio: lo <b>produce</b>. Prima di eseguirlo non si sa quale «forma» avrà la rete; la si scopre osservandola. È la stessa irriducibilità vista per Life: per sapere che cosa genera una regola, in generale bisogna eseguirla.</p>
+
+<h3>3.2 (b) Proprietà di uno spazio</h3>
+<p>Sì: si possono misurare grandezze geometriche usando solo i legami. La più semplice è la <b>dimensione</b>. In uno spazio a d dimensioni il numero di punti entro distanza r cresce come r<sup>d</sup>: in un piano la «palla» di raggio r contiene circa r<sup>2</sup> punti, nello spazio ordinario circa r<sup>3</sup>. Sulla rete la distanza è il numero minimo di legami da attraversare. Contando i nodi entro distanza r da molti punti, il rapporto fra le crescite a r e r−1 dà una stima locale di d.</p>
+<table>
+<tr><th>Raggio r</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr>
+<tr><td>R1 (albero, 16 385 nodi)</td><td>2,1</td><td>3,0</td><td>3,8</td><td>4,6</td><td>5,1</td><td>5,4</td></tr>
+<tr><td>R2 (5 702 nodi, 14 passi)</td><td>1,9</td><td>2,1</td><td>2,1</td><td>2,2</td><td>2,3</td><td>2,4</td></tr>
+</table>
+<p class="mono" style="font-size:14px;color:var(--muted)">Stima d(r) = ln(V(r)/V(r−1)) / ln(r/(r−1)), media su 60 nodi scelti a caso; simulazione eseguita per questo documento, legami considerati non orientati.</p>
+<p>La lettura: l’albero di R1 non ha una dimensione, la stima cresce senza fermarsi perché il numero di nodi raddoppia a ogni passo di distanza (uno spazio «iperbolico», a ramificazione esponenziale). R2 produce invece una rete con dimensione locale vicina a 2: una specie di superficie. La lenta salita oltre 2 a raggi maggiori è legata alle dimensioni finite della rete e alla sua curvatura. Lo scarto fra la crescita misurata e quella di uno spazio piatto è appunto il modo in cui questi lavori definiscono la <b>curvatura</b> sulla rete (<a href="https://arxiv.org/abs/2004.14810">Gorard, arXiv:2004.14810</a>).</p>
+<p>Altre proprietà misurabili: le distanze e i loro cambiamenti nel tempo (lo spazio si «espande»?), la topologia (componenti, cicli), la località (un evento influenza solo nodi vicini?).</p>
+
+<div class="note warn"><b class="t">Il limite di (b)</b>
+Sono proprietà dello spazio <b>del modello</b>. Dire qualcosa sul nostro spazio richiederebbe di ricavare dalla regola predizioni verificabili. È proprio il punto su cui i fisici sono scettici verso il progetto di Wolfram: senza una regola specifica che riproduca la fisica nota, non ci sono predizioni nuove da sottoporre a esperimento (<a href="https://www.scientificamerican.com/article/physicists-criticize-stephen-wolframs-theory-of-everything/">Scientific American, 2020</a>). Il valore del modello, in un corso, è come <b>modello giocattolo</b>: come il modello di Ising per il magnetismo, insegna meccanismi senza pretendere di descrivere la realtà nei dettagli.</div>
+
+<h3>3.3 (c) Che cos’altro</h3>
+<p>Tre cose, in ordine di solidità.</p>
+<p><b>Un laboratorio sull’osservatore.</b> Nessun attore «vede» la dimensione o la curvatura: le vede solo un osservatore che raccoglie i legami e calcola. È lo stesso tema del deck sul dominio di Life: la struttura emergente è una regolarità reale, ma diventa visibile solo con una rappresentazione e una misura adatte.</p>
+<p><b>Un laboratorio sulla modellazione.</b> La vicinanza diventa un elemento esplicito del modello invece che una convenzione nascosta (nei nomi, o in un ciclo for). È il DIP applicato alla geometria: la regola dipende da un’astrazione, «i miei vicini», non da una griglia concreta.</p>
+<p><b>Un ponte con i sistemi distribuiti</b>, il più interessante per il corso (§4).</p>
+
+<h2>4. Il legame con i sistemi distribuiti</h2>
+<h3>4.1 Generazioni senza orologio globale</h3>
+<p>Life classica è <b>sincrona</b>: tutte le celle passano insieme alla generazione successiva. In un sistema di attori non c’è un orologio comune. La soluzione non richiede un coordinatore: ogni attore etichetta i messaggi con il numero di generazione e passa alla generazione g+1 quando ha ricevuto lo stato g da <b>tutti i suoi vicini</b>. La sincronia globale emerge da attese solo locali. È lo schema dei <i>sincronizzatori</i> di Awerbuch (1985), e il numero di generazione funziona come un orologio logico.</p>
+<p>Se invece le celle si aggiornano una alla volta, senza generazioni, la dinamica cambia: le versioni asincrone di Life non producono le stesse figure. L’ordine degli aggiornamenti fa parte del modello, non dell’implementazione.</p>
+
+<h3>4.2 Il grafo causale e la relazione «accaduto prima»</h3>
+<p>Nei modelli di Wolfram ogni applicazione di una regola è un <b>evento</b>; un evento dipende da un altro se usa legami che l’altro ha creato. Questi legami formano il <b>grafo causale</b>, che nel progetto fa le veci dello spazio-tempo. È la stessa struttura che Lamport (1978) ha introdotto per i sistemi distribuiti con la relazione <i>happened-before</i>: un ordine parziale fra eventi, determinato solo dai messaggi, in cui la causalità non può viaggiare più veloce dei messaggi (<a href="https://arxiv.org/abs/1112.4428">vedi la presentazione in arXiv:1112.4428</a>). Lamport stesso partiva dall’analogia con la relatività.</p>
+<p>La proprietà centrale del progetto di Wolfram è l’<b>invarianza causale</b>: il grafo causale non dipende dall’ordine in cui le regole sono applicate. Per un sistema di attori è una domanda familiare: il risultato dipende dall’ordine di arrivo dei messaggi? È parente della <b>confluenza</b> dei sistemi di riscrittura (proprietà di Church-Rosser), anche se il rapporto esatto fra le due è discusso all’interno dello stesso progetto (<a href="https://bulletins.wolframphysics.org/2020/11/confluence-and-causal-invariance/">Piskunov, 2020</a>).</p>
+
+<h3>4.3 La riscrittura come transazione fra attori</h3>
+<p>Una regola come R2 o R3 coinvolge più nodi: x, y, z (e u). Se ciascun nodo è un attore, applicare la regola richiede un <b>accordo</b>: nessuno degli attori coinvolti deve partecipare nello stesso momento a un’altra riscrittura che tocca gli stessi legami. È un problema di mutua esclusione distribuita, della famiglia dei «filosofi a cena», da risolvere con un protocollo del tipo prenota, conferma, applica. Scegliere quali corrispondenze non sovrapposte applicare a ogni passo è esattamente la scelta dell’ordine di aggiornamento di cui parla l’invarianza causale.</p>
+<table>
+<tr><th>Concetto del modello</th><th>Concetto dei sistemi distribuiti</th></tr>
+<tr><td>nodo e i suoi legami</td><td>attore e la sua rubrica di destinatari</td></tr>
+<tr><td>evento di riscrittura</td><td>transazione locale fra pochi attori</td></tr>
+<tr><td>grafo causale</td><td>relazione happened-before (Lamport)</td></tr>
+<tr><td>invarianza causale</td><td>indipendenza del risultato dall’ordine dei messaggi</td></tr>
+<tr><td>generazione</td><td>orologio logico; sincronizzatore</td></tr>
+<tr><td>cono di luce</td><td>la causalità non va più veloce dei messaggi</td></tr>
+</table>
+
+<h3>4.4 In qak: che cosa offre il linguaggio</h3>
+<p>La grammatica di qak (<span class="mono">Qactork.xtext</span>) e la sezione 22.13 del Protobook danno quasi tutto ciò che serve.</p>
+<table>
+<tr><th>Esigenza</th><th>In qak</th><th>Nota</th></tr>
+<tr><td>celle come modello, istanze create a runtime</td><td><span class="mono">QActor cell … dynamicOnly</span>: l’attore esiste solo come modello (template)</td><td>l’istanza si chiama <span class="mono">cell_&lt;suffisso&gt;</span></td></tr>
+<tr><td>creare molte celle (un ciclo)</td><td><span class="mono">createActorDynamically("cell", "_n17", false)</span> dentro <span class="mono">[# … #]</span></td><td>il costrutto <span class="mono">create cell _"n17"</span> crea una cella sola; i cicli si scrivono in Kotlin</td></tr>
+<tr><td>inviare a un nome contenuto in una variabile</td><td><span class="mono">forward(…)</span> in Kotlin, come fa <span class="mono">workactor</span> nella sezione 22.12</td><td>la <span class="mono">forward</span> del linguaggio vuole un attore dichiarato (<span class="mono">dest=[QActorDeclaration]</span>), quindi non basta per nomi calcolati</td></tr>
+<tr><td>rendere osservabile lo stato di ogni cella</td><td><span class="mono">updateResource</span>; <span class="mono">observeResource cell _"n17"</span></td><td>l’osservatore del §3 può raccogliere stati e legami</td></tr>
+<tr><td>un modello dichiaratamente esplorativo</td><td><span class="mono">ModelFor Draft: …</span></td><td>il tipo di modello esiste già nella grammatica</td></tr>
+</table>
+<p>Uno schizzo del passo 1 (rubrica di vicini, Life sincrona per generazioni, nessuna griglia). <b>Non è stato compilato</b>: la firma della <span class="mono">forward</span> Kotlin va verificata in <span class="mono">ActorBasic</span>, e <span class="mono">Grid</span> e <span class="mono">Graph</span> sono due piccoli oggetti Kotlin di supporto da scrivere.</p>
+<pre>System lifegraph
+ModelFor Draft: lifegraph
+
+Dispatch nbrs  : nbrs(L)        "la rubrica: lista di nomi"
+Dispatch start : start(X)
+Dispatch state : state(N,G,S)   "stato S della cella N alla generazione G"
+
+Context ctxlife ip [ host="localhost" port=8950 ]
+
+QActor builder context ctxlife {
+  State s0 initial {
+    [#
+      // qak non ha cicli: le 400 celle si creano in Kotlin
+      for( i in 0 until 400 )
+          createActorDynamically("cell", "_n$i", false)
+    #]
+    delay 500
+    [#
+      // la rubrica iniziale viene ancora da un reticolo 20x20,
+      // ma solo qui: le celle non la ricalcolano
+      for( i in 0 until 400 )
+          forward("nbrs", "nbrs(${Grid.nbrsOf(i)})", "cell_n$i")
+      for( i in 0 until 400 )
+          forward("start", "start(0)", "cell_n$i")
+    #]
+  }
+}
+
+QActor cell context ctxlife dynamicOnly {
+  [#
+    var Nbrs  = listOf&lt;String&gt;()
+    var G     = 0
+    var Alive = false
+    // stati dei vicini, per generazione: un vicino
+    // può essere avanti di una generazione
+    val Box = mutableMapOf&lt;Int, MutableList&lt;Boolean&gt;&gt;()
+  #]
+  State s0 initial { }
+  Transition t0 whenMsg nbrs -&gt; setnbrs
+
+  State setnbrs {
+    onMsg( nbrs : nbrs(L) ) {
+      [# Nbrs = Graph.names( payloadArg(0) ) #]
+    }
+  }
+  Transition t1 whenMsg start -&gt; send
+
+  State send {
+    [#
+      for( n in Nbrs )
+          forward("state", "state($name,$G,$Alive)", n)
+    #]
+  }
+  Goto collect
+
+  State collect { }
+  Transition t2 whenMsg state -&gt; store
+
+  State store {
+    onMsg( state : state(N,K,S) ) {
+      [#
+        val k = payloadArg(1).toInt()
+        Box.getOrPut(k) { mutableListOf() }.add( payloadArg(2) == "true" )
+      #]
+    }
+  }
+  Goto next if [# Box.get(G)?.size == Nbrs.size #] else collect
+
+  State next {
+    [#
+      val vivi = Box.remove(G)!!.count { it }
+      // B3/S23: presuppone 8 vicini (vedi la nota del §2)
+      Alive = if( Alive ) (vivi == 2 || vivi == 3) else (vivi == 3)
+      G = G + 1
+    #]
+    updateResource [# "cell($name,$G,$Alive)" #]
+  }
+  Goto send
+}</pre>
+<p>Due osservazioni sullo schizzo. Primo: la cella non conosce né coordinate né griglia; conosce solo la sua rubrica, e il passaggio di generazione avviene quando ha ricevuto lo stato di tutti i vicini (il sincronizzatore del §4.1). Secondo: un vicino più veloce può inviare lo stato della generazione successiva prima che questa cella abbia finito la corrente; per questo gli stati sono raccolti per numero di generazione. Si dimostra che un vicino non può essere avanti di più di una generazione, perché per avanzare ha bisogno dello stato di questa cella.</p>
+<div class="note"><b class="t">Una regola che non richiede accordi</b>
+Nella forma orientata di R2 tutti i legami del lato sinistro (<span class="mono">x→y</span>, <span class="mono">x→z</span>) partono da x. Se ogni attore «possiede» i propri legami uscenti, x può applicare R2 da solo: crea la cella w con <span class="mono">createActorDynamically</span>, aggiorna la propria rubrica e informa y e z con un messaggio. Non serve il protocollo di accordo del §4.3, che resta necessario per regole come R3, il cui lato sinistro coinvolge legami di attori diversi. Scegliere regole «possedute» da un solo nodo è una scelta di progetto che elimina la mutua esclusione: un buon esempio di come il modello delle interazioni guidi la scelta delle regole.</div>
+<h2>5. Che cosa ne penso</h2>
+<p>Il passo verso la riscrittura è possibile e coerente con il percorso del corso, a patto di procedere per gradi e di dichiarare che cosa il modello è.</p>
+<table>
+<tr><th>Passo</th><th>Contenuto</th><th>Che cosa insegna</th></tr>
+<tr><td>1</td><td>rubrica di vicini al posto dei nomi <span class="mono">cellIJ</span>; Life sincrona con numeri di generazione (schizzo al §4.4)</td><td>la geometria come dato; sincronia da attese locali</td></tr>
+<tr><td>2</td><td>la stessa Life su un toro, su un esagono, su un grafo casuale, cambiando solo le rubriche</td><td>che cosa delle figure dipende dalla regola e che cosa dalla geometria</td></tr>
+<tr><td>3</td><td>riscrittura senza stato (R1, R2) e un osservatore che misura dimensione e distanze</td><td>uno spazio generato; misure a grana grossa</td></tr>
+<tr><td>4</td><td>riscrittura distribuita fra attori: prima R2 «posseduta» da un nodo, poi R3 con protocollo di accordo</td><td>mutua esclusione, ordine degli eventi, invarianza causale</td></tr>
+<tr><td>5</td><td>accoppiamento stato-geometria (R4), con regola di Life riformulata per grado variabile</td><td>esplorazione aperta: la materia che modifica lo spazio</td></tr>
+</table>
+<p>Alla domanda «simulatore, proprietà o altro» rispondo così. È un <b>generatore</b> di spazi, da cui si ricavano proprietà <b>del modello</b>, non del mondo. Il guadagno più solido per il corso è il terzo: un esempio concreto in cui la struttura causale degli eventi, il cuore dei sistemi distribuiti, coincide formalmente con la struttura che questi modelli propongono per lo spazio-tempo.</p>
+
+<h2>Riferimenti</h2>
+<ol class="refs">
+<li>S. Wolfram, <a href="https://www.wolframphysics.org/technical-introduction/"><i>A Class of Models with the Potential to Represent Fundamental Physics</i></a>, 2020.</li>
+<li>J. Gorard, <a href="https://arxiv.org/abs/2004.14810"><i>Some relativistic and gravitational properties of the Wolfram model</i></a>, 2020 (dimensione e curvatura su ipergrafi; confluenza e invarianza causale).</li>
+<li>M. Piskunov, <a href="https://bulletins.wolframphysics.org/2020/11/confluence-and-causal-invariance/"><i>Confluence and causal invariance</i></a>, Wolfram Physics Bulletins, 2020.</li>
+<li>L. Lamport, <i>Time, Clocks, and the Ordering of Events in a Distributed System</i>, Communications of the ACM 21(7), 1978.</li>
+<li>B. Awerbuch, <i>Complexity of Network Synchronization</i>, Journal of the ACM 32(4), 1985.</li>
+<li>J. Ambjørn, J. Jurkiewicz, R. Loll, <a href="https://arxiv.org/abs/hep-th/0505154"><i>Reconstructing the Universe</i></a>, Phys. Rev. D 72 (2005) 064014 (triangolazioni dinamiche causali).</li>
+<li>S. Aaronson, <a href="https://arxiv.org/abs/quant-ph/0206089"><i>Book review: A New Kind of Science</i></a>, 2002 (discussione critica del capitolo sulla fisica fondamentale).</li>
+<li><a href="https://www.scientificamerican.com/article/physicists-criticize-stephen-wolframs-theory-of-everything/"><i>Physicists criticize Stephen Wolfram’s ‘Theory of Everything’</i></a>, Scientific American, 2020.</li>
+</ol>
+
+</main>
+</body>
+</html>

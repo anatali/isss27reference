@@ -273,6 +273,7 @@ document.getElementById("exityes").onclick = () => {
 // Riceve i msg(...) come farebbe l'attore e risponde con lifestate(...).
 // Serve solo a provare la pagina senza il servizio.
 function DemoService() {
+	console.log("DemoService: simulazione locale del servizio");
   const N = Number(params.get("n")) || 20;
   let grid = new Array(N * N).fill(false), gen = 0, running = false,
       owner = "none", period = 500, timer = null;
