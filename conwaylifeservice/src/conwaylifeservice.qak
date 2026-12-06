@@ -26,7 +26,7 @@ Dispatch stop   : stop(C)       "ferma il gioco"
 Dispatch clear  : clear(C)      "pulisce la griglia, solo a gioco fermo (D7)"
 Dispatch exit   : exit(C)       "termina il servizio (D8)"
 Dispatch period : period(C,T)   "millisecondi fra due generazioni (D4)"
-
+  
 // servizio -> pagine: updateResource con
 //   lifestate(N,GEN,STATO,OWNER,T,VIVE)   VIVE = [k1,k2,...], k = r*N + c
 
