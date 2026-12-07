@@ -6,7 +6,7 @@
 <!-- Title: conwaylifeappl Pages: 1 -->
 <svg width="1307pt" height="564pt"
  viewBox="0.00 0.00 1306.60 563.60" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<metadata id="qak-source"><qak:source xmlns:qak="urn:unibo:qak:source" version="1" model="conwaylifeservice.qak" sha256="e7ffceffc52eb0f5cfe314e7fd4623a4cd19f25bfc1d59591951b6106b1c73b6" scope="actor" actor="conwaylifeappl" context="ctxconwaylife"><![CDATA[/* Estratto da conwaylifeservice.qak (sha256 e7ffceffc52e...): attore conwaylifeappl.
+<metadata id="qak-source"><qak:source xmlns:qak="urn:unibo:qak:source" version="1" model="conwaylifeservice.qak" sha256="139ac1bb3ce4373c67866d41076b77e2e9569a8d4ea4e83dfec3c515def0d4c5" scope="actor" actor="conwaylifeappl" context="ctxconwaylife"><![CDATA[/* Estratto da conwaylifeservice.qak (sha256 139ac1bb3ce4...): attore conwaylifeappl.
  * Intestazione del modello senza commenti; attore nel testo originale. */
 System conwaylifeservice
 ModelFor Analysis: conwaylifeservice
@@ -22,10 +22,10 @@ Dispatch period : period(C,T)   "millisecondi fra due generazioni (D4)"
 
 Context ctxconwaylife ip [host="localhost" port=8945]
 
-QActor conwaylifeappl context ctxconwaylife{
+QActor conwaylifeappl context ctxconwaylife 
+  withobj lfsupport using "conwaylifeservice.LifeSupport(conwaylifeservice.LifeSupport.sizeFromEnv())"{
 	[#
-	   val N        = conwaylifeservice.LifeSupport.sizeFromEnv()   //D1
-	   val Game     = conwaylifeservice.LifeSupport(N)
+	   val N        = lfsupport.n        //D1: lfsupport e' il POJO della figura (withobj)
 	   var Owner    = "none"
 	   var Running  = false
 	   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
@@ -36,7 +36,7 @@ QActor conwaylifeappl context ctxconwaylife{
   
 	State s0 initial{
 		println("$name STARTS N=$N") color blue
-		updateResource [# Game.lifestate(stato(), Owner, Period) #]
+		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 	}
 	Goto stopped
 
@@ -71,12 +71,12 @@ QActor conwaylifeappl context ctxconwaylife{
 		whenMsg exit   -> handleExit
 
 	State nextGen{
-		[# val Changed = Game.step()
-		   if( ! Changed || Game.isEmpty() ) Running = false        //D5: stabile o vuota
+		[# val Changed = lfsupport.step()
+		   if( ! Changed || lfsupport.isEmpty() ) Running = false        //D5: stabile o vuota
 		#]
-		updateResource [# Game.lifestate(stato(), Owner, Period) #] //D13: ogni generazione
+		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #] //D13: ogni generazione
 		if [# ! Running #]{
-			println("$name | gen ${Game.gen}: griglia vuota o stabile, gioco fermo") color magenta
+			println("$name | gen ${lfsupport.gen}: griglia vuota o stabile, gioco fermo") color magenta
 		}
 	}
 	Goto running if [# Running #] else stopped
@@ -93,7 +93,7 @@ QActor conwaylifeappl context ctxconwaylife{
 			}
 		}
 		//anche chi arriva a gioco in corso riceve subito lo stato attuale
-		updateResource [# Game.lifestate(stato(), Owner, Period) #]
+		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 	}
 	Goto running if [# Running #] else stopped
 
@@ -104,7 +104,7 @@ QActor conwaylifeappl context ctxconwaylife{
 				   Running = false
 				#]
 				println("$name | l'owner se ne va: gioco fermo, proprieta' libera") color blue
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -113,8 +113,8 @@ QActor conwaylifeappl context ctxconwaylife{
 	State handleCell{
 		onMsg( cell : cell(C,R,K) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D14
-				[# Game.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() ) #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				[# lfsupport.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() ) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -124,7 +124,7 @@ QActor conwaylifeappl context ctxconwaylife{
 		onMsg( start : start(C) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D6
 				[# Running = true #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -134,7 +134,7 @@ QActor conwaylifeappl context ctxconwaylife{
 		onMsg( stop : stop(C) ){
 			if [# fromOwner( payloadArg(0) ) && Running #]{
 				[# Running = false #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -143,8 +143,8 @@ QActor conwaylifeappl context ctxconwaylife{
 	State handleClear{
 		onMsg( clear : clear(C) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D7
-				[# Game.clear() #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				[# lfsupport.clear() #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -154,7 +154,7 @@ QActor conwaylifeappl context ctxconwaylife{
 		onMsg( period : period(C,T) ){
 			if [# fromOwner( payloadArg(0) ) #]{                     //D4
 				[# Period = payloadArg(1).toLong().coerceIn(50L, 5000L) #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -165,7 +165,7 @@ QActor conwaylifeappl context ctxconwaylife{
 			if [# fromOwner( payloadArg(0) ) #]{                     //D8
 				println("$name | EXIT richiesto dall'owner: il servizio termina") color red
 				[# Running = false #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 				delay 500   //lascia partire l'ultimo aggiornamento verso le pagine
 				[# System.exit(0) #]
 			}
@@ -180,15 +180,15 @@ QActor conwaylifeappl context ctxconwaylife{
 <text text-anchor="middle" x="624.5" y="-487.6" font-family="Helvetica,sans-Serif" font-size="18.00">QActor: conwaylifeappl &#160;&#160;(context: ctxconwaylife)</text>
 <g id="clust1" class="cluster">
 <title>cluster_legend</title>
-<path fill="none" stroke="#bbbbbb" d="M629.5,-370C629.5,-370 813.5,-370 813.5,-370 819.5,-370 825.5,-376 825.5,-382 825.5,-382 825.5,-458 825.5,-458 825.5,-464 819.5,-470 813.5,-470 813.5,-470 629.5,-470 629.5,-470 623.5,-470 617.5,-464 617.5,-458 617.5,-458 617.5,-382 617.5,-382 617.5,-376 623.5,-370 629.5,-370"/>
-<text text-anchor="start" x="625.5" y="-459" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">Legenda</text>
+<path fill="none" stroke="#bbbbbb" d="M636.5,-370C636.5,-370 820.5,-370 820.5,-370 826.5,-370 832.5,-376 832.5,-382 832.5,-382 832.5,-458 832.5,-458 832.5,-464 826.5,-470 820.5,-470 820.5,-470 636.5,-470 636.5,-470 630.5,-470 624.5,-464 624.5,-458 624.5,-458 624.5,-382 624.5,-382 624.5,-376 630.5,-370 636.5,-370"/>
+<text text-anchor="start" x="632.5" y="-459" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">Legenda</text>
 </g>
 <!-- s0 -->
 <g id="node1" class="node">
 <title>s0</title>
-<polygon fill="#f5f5f5" stroke="#666666" points="616.5,-289 494.5,-289 494.5,-253 616.5,-253 616.5,-289"/>
-<text text-anchor="start" x="550.5" y="-274" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">s0</text>
-<text text-anchor="start" x="506.5" y="-264" font-family="Helvetica,sans-Serif" font-size="10.00">$name STARTS N=$N</text>
+<polygon fill="#f5f5f5" stroke="#666666" points="623.5,-289 501.5,-289 501.5,-253 623.5,-253 623.5,-289"/>
+<text text-anchor="start" x="557.5" y="-274" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">s0</text>
+<text text-anchor="start" x="513.5" y="-264" font-family="Helvetica,sans-Serif" font-size="10.00">$name STARTS N=$N</text>
 </g>
 <!-- stopped -->
 <g id="node2" class="node">
@@ -199,8 +199,8 @@ QActor conwaylifeappl context ctxconwaylife{
 <!-- s0&#45;&gt;stopped -->
 <g id="edge2" class="edge">
 <title>s0&#45;&gt;stopped</title>
-<path fill="none" stroke="#333333" stroke-dasharray="5,2" d="M603,-252.82C603,-252.82 603,-172.2 603,-172.2"/>
-<polygon fill="#333333" stroke="#333333" points="605.8,-172.2 603,-164.2 600.2,-172.2 605.8,-172.2"/>
+<path fill="none" stroke="#333333" stroke-dasharray="5,2" d="M606.5,-252.82C606.5,-252.82 606.5,-172.2 606.5,-172.2"/>
+<polygon fill="#333333" stroke="#333333" points="609.3,-172.2 606.5,-164.2 603.7,-172.2 609.3,-172.2"/>
 </g>
 <!-- handleJoin -->
 <g id="node5" class="node">
@@ -240,9 +240,9 @@ QActor conwaylifeappl context ctxconwaylife{
 <!-- stopped&#45;&gt;handleCell -->
 <g id="edge5" class="edge">
 <title>stopped&#45;&gt;handleCell</title>
-<path fill="none" stroke="#000000" d="M651.7,-142C665.28,-142 678.17,-142 678.17,-142 678.17,-142 678.17,-27 678.17,-27 678.17,-27 727.27,-27 727.27,-27"/>
-<polygon fill="#000000" stroke="#000000" points="727.27,-29.8 735.27,-27 727.27,-24.2 727.27,-29.8"/>
-<text text-anchor="middle" x="649.17" y="-75.98" font-family="Helvetica,sans-Serif" font-size="9.00">WhenMsg cell</text>
+<path fill="none" stroke="#000000" d="M651.61,-142C679.6,-142 716.33,-142 716.33,-142 716.33,-142 716.33,-27 716.33,-27 716.33,-27 727.37,-27 727.37,-27"/>
+<polygon fill="#000000" stroke="#000000" points="727.37,-29.8 735.37,-27 727.37,-24.2 727.37,-29.8"/>
+<text text-anchor="middle" x="687.33" y="-114.14" font-family="Helvetica,sans-Serif" font-size="9.00">WhenMsg cell</text>
 </g>
 <!-- handleStart -->
 <g id="node8" class="node">
@@ -376,17 +376,17 @@ QActor conwaylifeappl context ctxconwaylife{
 <!-- nextGen -->
 <g id="node4" class="node">
 <title>nextGen</title>
-<polygon fill="#f5f5f5" stroke="#666666" points="839,-292 682,-292 682,-250 839,-250 839,-292"/>
+<polygon fill="#f5f5f5" stroke="#666666" points="832,-292 689,-292 689,-250 832,-250 832,-292"/>
 <text text-anchor="start" x="740" y="-279" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">nextGen</text>
-<text text-anchor="start" x="694" y="-269" font-family="Helvetica,sans-Serif" font-size="10.00">gen ${Game.gen}: griglia vuota</text>
-<text text-anchor="start" x="713.5" y="-259" font-family="Helvetica,sans-Serif" font-size="10.00">o stabile, gioco fermo</text>
+<text text-anchor="start" x="701.5" y="-269" font-family="Helvetica,sans-Serif" font-size="10.00">gen ${lfsupport.gen}: griglia</text>
+<text text-anchor="start" x="701" y="-259" font-family="Helvetica,sans-Serif" font-size="10.00">vuota o stabile, gioco fermo</text>
 </g>
 <!-- nextGen&#45;&gt;stopped -->
 <g id="edge20" class="edge">
 <title>nextGen&#45;&gt;stopped</title>
-<path fill="none" stroke="#333333" stroke-dasharray="5,2" d="M681.67,-271C658.27,-271 638.75,-271 638.75,-271 638.75,-271 638.75,-172.18 638.75,-172.18"/>
-<polygon fill="#333333" stroke="#333333" points="641.55,-172.18 638.75,-164.18 635.95,-172.18 641.55,-172.18"/>
-<text text-anchor="middle" x="629.25" y="-245.85" font-family="Helvetica,sans-Serif" font-size="9.00">else</text>
+<path fill="none" stroke="#333333" stroke-dasharray="5,2" d="M688.99,-271C664.08,-271 642.25,-271 642.25,-271 642.25,-271 642.25,-172.18 642.25,-172.18"/>
+<polygon fill="#333333" stroke="#333333" points="645.05,-172.18 642.25,-164.18 639.45,-172.18 645.05,-172.18"/>
+<text text-anchor="middle" x="632.75" y="-237.76" font-family="Helvetica,sans-Serif" font-size="9.00">else</text>
 </g>
 <!-- nextGen&#45;&gt;running -->
 <g id="edge19" class="edge">
@@ -426,9 +426,9 @@ QActor conwaylifeappl context ctxconwaylife{
 <!-- handleCell&#45;&gt;stopped -->
 <g id="edge26" class="edge">
 <title>handleCell&#45;&gt;stopped</title>
-<path fill="none" stroke="#333333" stroke-dasharray="5,2" d="M735.44,-15C707.48,-15 674.33,-15 674.33,-15 674.33,-15 674.33,-135 674.33,-135 674.33,-135 659.5,-135 659.5,-135"/>
-<polygon fill="#333333" stroke="#333333" points="659.5,-132.2 651.5,-135 659.5,-137.8 659.5,-132.2"/>
-<text text-anchor="middle" x="683.83" y="-44.66" font-family="Helvetica,sans-Serif" font-size="9.00">else</text>
+<path fill="none" stroke="#333333" stroke-dasharray="5,2" d="M735.18,-15C718.49,-15 702.67,-15 702.67,-15 702.67,-15 702.67,-135 702.67,-135 702.67,-135 659.56,-135 659.56,-135"/>
+<polygon fill="#333333" stroke="#333333" points="659.56,-132.2 651.56,-135 659.56,-137.8 659.56,-132.2"/>
+<text text-anchor="middle" x="693.17" y="-83.09" font-family="Helvetica,sans-Serif" font-size="9.00">else</text>
 </g>
 <!-- handleCell&#45;&gt;running -->
 <g id="edge25" class="edge">
@@ -510,24 +510,24 @@ QActor conwaylifeappl context ctxconwaylife{
 <!-- __start__ -->
 <g id="node13" class="node">
 <title>__start__</title>
-<ellipse fill="#a50022" stroke="#a50022" cx="555.5" cy="-410.5" rx="5.04" ry="5.04"/>
+<ellipse fill="#a50022" stroke="#a50022" cx="562.5" cy="-410.5" rx="5.04" ry="5.04"/>
 </g>
 <!-- __start__&#45;&gt;s0 -->
 <g id="edge1" class="edge">
 <title>__start__&#45;&gt;s0</title>
-<path fill="none" stroke="#a50022" stroke-width="3" d="M555.5,-405.2C555.5,-405.2 555.5,-301.14 555.5,-301.14"/>
-<polygon fill="#a50022" stroke="#a50022" stroke-width="3" points="559.7,-301.14 555.5,-289.14 551.3,-301.14 559.7,-301.14"/>
+<path fill="none" stroke="#a50022" stroke-width="3" d="M562.5,-405.2C562.5,-405.2 562.5,-301.14 562.5,-301.14"/>
+<polygon fill="#a50022" stroke="#a50022" stroke-width="3" points="566.7,-301.14 562.5,-289.14 558.3,-301.14 566.7,-301.14"/>
 </g>
 <!-- __legend -->
 <g id="node14" class="node">
 <title>__legend</title>
-<text text-anchor="start" x="642.5" y="-424.5" font-family="Helvetica,sans-Serif" font-size="10.00">────▶</text>
-<text text-anchor="start" x="691.5" y="-424.5" font-family="Helvetica,sans-Serif" font-size="10.00">messages</text>
-<text text-anchor="start" x="642.5" y="-407.5" font-family="Helvetica,sans-Serif" font-size="10.00">&#45; &#45; &#45; ▶</text>
-<text text-anchor="start" x="691.5" y="-407.5" font-family="Helvetica,sans-Serif" font-size="10.00">Goto</text>
-<text text-anchor="start" x="642.5" y="-391.5" font-family="Helvetica,sans-Serif" font-size="7.00">────</text>
-<text text-anchor="start" x="661.5" y="-391.5" font-family="Helvetica,sans-Serif" font-size="10.00">▶</text>
-<text text-anchor="start" x="691.5" y="-390.5" font-family="Helvetica,sans-Serif" font-size="10.00">handle error (linea sottile)</text>
+<text text-anchor="start" x="649.5" y="-424.5" font-family="Helvetica,sans-Serif" font-size="10.00">────▶</text>
+<text text-anchor="start" x="698.5" y="-424.5" font-family="Helvetica,sans-Serif" font-size="10.00">messages</text>
+<text text-anchor="start" x="649.5" y="-407.5" font-family="Helvetica,sans-Serif" font-size="10.00">&#45; &#45; &#45; ▶</text>
+<text text-anchor="start" x="698.5" y="-407.5" font-family="Helvetica,sans-Serif" font-size="10.00">Goto</text>
+<text text-anchor="start" x="649.5" y="-391.5" font-family="Helvetica,sans-Serif" font-size="7.00">────</text>
+<text text-anchor="start" x="668.5" y="-391.5" font-family="Helvetica,sans-Serif" font-size="10.00">▶</text>
+<text text-anchor="start" x="698.5" y="-390.5" font-family="Helvetica,sans-Serif" font-size="10.00">handle error (linea sottile)</text>
 </g>
 </g>
 </svg>

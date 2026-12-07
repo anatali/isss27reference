@@ -31,9 +31,16 @@ la ottiene eseguendo in modo simbolico gli automi dei QActor del modello:
   * le azioni di uno stato (request, forward, emit, replyTo, autodispatch, delegate,
     create, updateResource, delay) sono eseguite in ordine; onMsg(M:...) vale solo se il
     messaggio corrente e' M; il codice Kotlin [# ... #] non e' interpretato;
-  * le condizioni (if [# ... #], Goto ... if [# ... #] else ..., guardie 'and [# #]') non si
-    possono valutare: si sceglie il ramo 'then' (o 'else' con --else ATTORE.STATO), e il
-    diagramma lo segnala con una nota;
+  * le condizioni (if [# ... #], Goto ... if [# ... #] else ...) si VALUTANO quando sono
+    espressioni booleane semplici (nomi, !, &&, ||, parentesi, true, false) di variabili
+    Kotlin il cui valore e' noto: dichiarate nel blocco [# #] iniziale dell'attore
+    (var Running = false) o assegnate con true/false nei blocchi [# #] gia' eseguiti
+    (Running = true). Un'assegnazione condizionata o calcolata (if(...) X = false,
+    X = f()) rende il valore ignoto. La nota mostra il valore: '[Running] = false -> stopped';
+    [Claude, Dic 2026]
+  * le altre condizioni (chiamate di funzione, confronti, guardie 'and [# #]') non si
+    possono valutare: si sceglie il ramo 'then' (o 'else' con --else ATTORE.STATO), e la
+    nota riporta anche il ramo non seguito: '[cond] -> then  (altrimenti else)';
   * il tempo e' LOGICO: le azioni sono istantanee e una scadenza whenTime N scatta solo
     quando nessun messaggio puo' piu' essere consegnato (il sistema e' "veloce" rispetto
     ai timeout). 'delay N' compare come nota, senza effetto sull'ordine;
@@ -160,7 +167,7 @@ def scan_term(t, i):
 
 class Act:
     """Azione di uno stato. kind: send | reply | emit | auto | delegate | create |
-    update | delay | onmsg | if | rfi (returnFromInterrupt)"""
+    update | delay | onmsg | if | rfi (returnFromInterrupt) | kcode (blocco [# #])"""
     def __init__(self, kind, **kw):
         self.kind = kind
         self.__dict__.update(kw)
@@ -188,7 +195,9 @@ def parse_actions(t):
     acts, i, n = [], 0, len(t)
     while i < n:
         if t.startswith('[#', i):
-            i = skip_kcode(t, i); continue
+            e = skip_kcode(t, i)
+            acts.append(Act('kcode', code=t[i + 2:e - 2]))
+            i = e; continue
         c = t[i]
         if c == '"':
             i = skip_str(t, i); continue
@@ -291,6 +300,51 @@ def parse_actions(t):
     return acts
 
 
+# ---------- valori booleani noti del codice Kotlin   [Claude, Dic 2026]
+KDECL = re.compile(r'^(?:(?:var|val)\s+)?([A-Za-z_]\w*)\s*(?::\s*[\w.?<>]+\s*)?=(?!=)\s*(.+)$', re.S)
+
+
+def apply_kcode(env, code):
+    """Aggiorna env con le assegnazioni booleane di un blocco [# #]: 'X = true/false' a
+    inizio istruzione fissa il valore; ogni altra assegnazione a X lo rende ignoto (None)."""
+    for s in re.split(r'[;\n]', code):
+        s = s.strip()
+        if not s or s.startswith('//'):
+            continue
+        m = KDECL.match(s)
+        if m and not re.match(r'(if|else|when|for|while|return|fun)\b', s):
+            v = m.group(2).strip()
+            if v in ('true', 'false'):
+                env[m.group(1)] = (v == 'true'); continue
+            if m.group(1) in env:
+                env[m.group(1)] = None
+            continue
+        for name in list(env):               # assegnazione dentro un if, un when, ...
+            if re.search(r'(?<![\w.])%s\s*=(?!=)' % re.escape(name), s):
+                env[name] = None
+
+
+def eval_cond(cond, env):
+    """Valuta un'espressione booleana semplice; None se non e' possibile."""
+    out = []
+    for tk in re.findall(r'&&|\|\||!=|==|[!()]|[A-Za-z_]\w*|\S', cond):
+        if tk == '&&': out.append(' and ')
+        elif tk == '||': out.append(' or ')
+        elif tk == '!': out.append(' not ')
+        elif tk in '()': out.append(tk)
+        elif tk in ('true', 'false'): out.append(' %s ' % (tk == 'true'))
+        elif re.match(r'[A-Za-z_]\w*$', tk) and env.get(tk) is not None:
+            out.append(' %s ' % env[tk])
+        else:
+            return None                      # funzioni, confronti, valori ignoti
+    if not out:
+        return None
+    try:
+        return bool(eval(''.join(out), {'__builtins__': {}}, {}))
+    except Exception:
+        return None
+
+
 class Trans:
     def __init__(self):
         self.goto = None          # (target, cond, else_target)
@@ -337,6 +391,7 @@ class Actor:
         self.name, self.kind, self.ctx = name, kind, ctx
         self.dynamic = self.hidden = False
         self.states, self.initial = {}, None
+        self.env = {}          # variabili Kotlin booleane note: nome -> True/False
 
     @property
     def active(self):          # ha un automa da eseguire
@@ -382,6 +437,9 @@ def parse(text):
             if b >= 0:
                 body, _ = parse_block(chunk, b)
                 parse_states(a, body)
+                first = re.search(r'\bState\s+\w+(\s+initial)?\s*\{', body)
+                for kc in re.finditer(r'\[#(.*?)#\]', body[:first.start()] if first else body, re.S):
+                    apply_kcode(a.env, kc.group(1))
         m.actors[a.name] = a
         m.order.append(a.name)
     return m
@@ -439,6 +497,7 @@ class RT:
         self.act_open = None
         self.interrupted = None      # stato a cui tornare con returnFromInterrupt
         self.rfi = False
+        self.env = dict(actor.env)   # valori booleani noti, aggiornati dai blocchi [# #]
 
 
 class Stop(Exception):
@@ -582,8 +641,15 @@ class Sim:
             if x.kind == 'onmsg':
                 ok = rt.cur is not None and rt.cur.id == x.msg
                 self.exec_actions(rt, x.then if ok else x.els)
+            elif x.kind == 'kcode':
+                apply_kcode(rt.env, x.code)
             elif x.kind == 'if':
                 e = self.choose_else(a, rt.state)
+                v = None if e else eval_cond(x.cond, rt.env)
+                if v is not None:
+                    self.row(type='note', actor=a, text='if [%s] = %s' % (trunc(x.cond, 40), 'true' if v else 'false'))
+                    self.exec_actions(rt, x.then if v else x.els)
+                    continue
                 if x.els or e:
                     self.row(type='note', actor=a, text='if [%s] \u2192 %s' % (trunc(x.cond, 40), 'else' if e else 'then'))
                 self.exec_actions(rt, x.els if e else x.then)
@@ -687,6 +753,14 @@ class Sim:
                 tgt, cond, els = tr.goto
                 if cond:
                     e = self.choose_else(rt.a.name, st.name)
+                    v = None if e else eval_cond(cond, rt.env)
+                    if v is not None:          # condizione valutata sui valori noti
+                        self.row(type='note', actor=rt.a.name,
+                                 text='[%s] = %s \u2192 %s' % (trunc(cond, 30), 'true' if v else 'false',
+                                                                    tgt if v else els))
+                        if not self.enter(rt, tgt if v else els):
+                            break
+                        continue
                     key = (rt.a.name, st.name)
                     why = ''
                     if not e:
@@ -696,7 +770,8 @@ class Sim:
                             self.loops[key] = 0
                     self.row(type='note', actor=rt.a.name,
                              text='[%s] \u2192 %s' % (trunc(cond, 34), (els if e else tgt) +
-                                                       (' (else)' if e else '') + why))
+                                                       (' (else)' if e else '') + why +
+                                                       ('' if why else '  (altrimenti %s)' % (tgt if e else els))))
                     tgt = els if e else tgt
                 if not self.enter(rt, tgt):
                     break
@@ -1117,7 +1192,7 @@ def render(m, sim, opts):
     lines = []
     if unused:
         lines.append('Messaggi dichiarati ma non presenti in questa esecuzione: ' + ', '.join(unused))
-    lines.append('Una sola esecuzione possibile: condizioni [# ... #] non valutate (ramo then, salvo --else), '
+    lines.append('Una sola esecuzione possibile: condizioni [# ... #] valutate se booleane semplici (altrimenti ramo then, salvo --else), '
                  'tempo logico (whenTime scatta solo a sistema fermo), risposte presunte per gli attori passivi.')
     for l in lines:
         for chunk in wrap(l, int((W - 40) / (10.5 * 0.56))):

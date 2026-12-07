@@ -1,5 +1,5 @@
 System conwaylifeservice
-ModelFor Analysis: conwaylifeservice
+ModelFor Analysis: conwaylifeservice 
 
 /*
  * conwaylifeservice
@@ -15,7 +15,7 @@ ModelFor Analysis: conwaylifeservice
  *
  * C = identificativo del browser (atomo); solo l'owner comanda.
  * -----------------------------------------------------------------
- */
+ */  
 
 // pagina -> servizio
 Dispatch join   : join(C)       "un browser si collega; il primo diventa owner"
@@ -32,10 +32,10 @@ Dispatch period : period(C,T)   "millisecondi fra due generazioni (D4)"
 
 Context ctxconwaylife ip [host="localhost" port=8945] 
 
-QActor conwaylifeappl context ctxconwaylife{
+QActor conwaylifeappl context ctxconwaylife 
+  withobj lfsupport using "conwaylifeservice.LifeSupport(conwaylifeservice.LifeSupport.sizeFromEnv())"{
 	[#
-	   val N        = conwaylifeservice.LifeSupport.sizeFromEnv()   //D1
-	   val Game     = conwaylifeservice.LifeSupport(N)
+	   val N        = lfsupport.n        //D1: lfsupport e' il POJO della figura (withobj)
 	   var Owner    = "none"
 	   var Running  = false
 	   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
@@ -46,7 +46,7 @@ QActor conwaylifeappl context ctxconwaylife{
   
 	State s0 initial{
 		println("$name STARTS N=$N") color blue
-		updateResource [# Game.lifestate(stato(), Owner, Period) #]
+		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 	}
 	Goto stopped
 
@@ -81,12 +81,12 @@ QActor conwaylifeappl context ctxconwaylife{
 		whenMsg exit   -> handleExit
 
 	State nextGen{
-		[# val Changed = Game.step()
-		   if( ! Changed || Game.isEmpty() ) Running = false        //D5: stabile o vuota
+		[# val Changed = lfsupport.step()
+		   if( ! Changed || lfsupport.isEmpty() ) Running = false        //D5: stabile o vuota
 		#]
-		updateResource [# Game.lifestate(stato(), Owner, Period) #] //D13: ogni generazione
+		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #] //D13: ogni generazione
 		if [# ! Running #]{
-			println("$name | gen ${Game.gen}: griglia vuota o stabile, gioco fermo") color magenta
+			println("$name | gen ${lfsupport.gen}: griglia vuota o stabile, gioco fermo") color magenta
 		}
 	}
 	Goto running if [# Running #] else stopped
@@ -103,7 +103,7 @@ QActor conwaylifeappl context ctxconwaylife{
 			}
 		}
 		//anche chi arriva a gioco in corso riceve subito lo stato attuale
-		updateResource [# Game.lifestate(stato(), Owner, Period) #]
+		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 	}
 	Goto running if [# Running #] else stopped
 
@@ -114,7 +114,7 @@ QActor conwaylifeappl context ctxconwaylife{
 				   Running = false
 				#]
 				println("$name | l'owner se ne va: gioco fermo, proprieta' libera") color blue
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -123,8 +123,8 @@ QActor conwaylifeappl context ctxconwaylife{
 	State handleCell{
 		onMsg( cell : cell(C,R,K) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D14
-				[# Game.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() ) #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				[# lfsupport.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() ) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -134,7 +134,7 @@ QActor conwaylifeappl context ctxconwaylife{
 		onMsg( start : start(C) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D6
 				[# Running = true #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -144,7 +144,7 @@ QActor conwaylifeappl context ctxconwaylife{
 		onMsg( stop : stop(C) ){
 			if [# fromOwner( payloadArg(0) ) && Running #]{
 				[# Running = false #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -153,8 +153,8 @@ QActor conwaylifeappl context ctxconwaylife{
 	State handleClear{
 		onMsg( clear : clear(C) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D7
-				[# Game.clear() #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				[# lfsupport.clear() #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -164,7 +164,7 @@ QActor conwaylifeappl context ctxconwaylife{
 		onMsg( period : period(C,T) ){
 			if [# fromOwner( payloadArg(0) ) #]{                     //D4
 				[# Period = payloadArg(1).toLong().coerceIn(50L, 5000L) #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
 	}
@@ -175,7 +175,7 @@ QActor conwaylifeappl context ctxconwaylife{
 			if [# fromOwner( payloadArg(0) ) #]{                     //D8
 				println("$name | EXIT richiesto dall'owner: il servizio termina") color red
 				[# Running = false #]
-				updateResource [# Game.lifestate(stato(), Owner, Period) #]
+				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 				delay 500   //lascia partire l'ultimo aggiornamento verso le pagine
 				[# System.exit(0) #]
 			}

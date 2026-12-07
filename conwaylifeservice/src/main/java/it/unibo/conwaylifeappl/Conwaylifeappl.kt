@@ -29,9 +29,9 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 	override fun getBody() : (ActorBasicFsm.() -> Unit){
 		//val interruptedStateTransitions = mutableListOf<Transition>()
 		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
+		val lfsupport = conwaylifeservice.LifeSupport(conwaylifeservice.LifeSupport.sizeFromEnv())
 		
-			   val N        = conwaylifeservice.LifeSupport.sizeFromEnv()   //D1
-			   val Game     = conwaylifeservice.LifeSupport(N)
+			   val N        = lfsupport.n        //D1: lfsupport e' il POJO della figura (withobj)
 			   var Owner    = "none"
 			   var Running  = false
 			   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
@@ -42,7 +42,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 				state("s0") { //this:State
 					action { //it:State
 						CommUtils.outblue("$name STARTS N=$N")
-						updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+						updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 						)
 						//genTimer( actor, state )
 					}
@@ -88,12 +88,12 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 				}	 
 				state("nextGen") { //this:State
 					action { //it:State
-						 val Changed = Game.step()
-								   if( ! Changed || Game.isEmpty() ) Running = false        //D5: stabile o vuota
-						updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+						 val Changed = lfsupport.step()
+								   if( ! Changed || lfsupport.isEmpty() ) Running = false        //D5: stabile o vuota
+						updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 						)
 						if(  ! Running  
-						 ){CommUtils.outmagenta("$name | gen ${Game.gen}: griglia vuota o stabile, gioco fermo")
+						 ){CommUtils.outmagenta("$name | gen ${lfsupport.gen}: griglia vuota o stabile, gioco fermo")
 						}
 						//genTimer( actor, state )
 					}
@@ -114,7 +114,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 								CommUtils.outblue("$name | owner = $Owner")
 								}
 						}
-						updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+						updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 						)
 						//genTimer( actor, state )
 					}
@@ -134,7 +134,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 								 ){ Owner   = "none"
 												   Running = false
 								CommUtils.outblue("$name | l'owner se ne va: gioco fermo, proprieta' libera")
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
 						}
@@ -153,8 +153,8 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						   if( currentMsg.msgId( )== "cell" && checkMsgContent( Term.createTerm("cell(C,R,K)"), Term.createTerm("cell(C,R,K)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && ! Running  
-								 ){ Game.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() )  
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								 ){ lfsupport.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() )  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
 						}
@@ -174,7 +174,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && ! Running  
 								 ){ Running = true  
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
 						}
@@ -194,7 +194,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && Running  
 								 ){ Running = false  
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
 						}
@@ -213,8 +213,8 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						   if( currentMsg.msgId( )== "clear" && checkMsgContent( Term.createTerm("clear(C)"), Term.createTerm("clear(C)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && ! Running  
-								 ){ Game.clear()  
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								 ){ lfsupport.clear()  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
 						}
@@ -234,7 +234,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) )  
 								 ){ Period = payloadArg(1).toLong().coerceIn(50L, 5000L)  
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
 						}
@@ -255,7 +255,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 								if(  fromOwner( payloadArg(0) )  
 								 ){CommUtils.outred("$name | EXIT richiesto dall'owner: il servizio termina")
 								 Running = false  
-								updateResourceRep( Game.lifestate(stato(), Owner, Period)  
+								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								delay(500) 
 								 System.exit(0)  
