@@ -4,6 +4,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -35,6 +38,8 @@ public final class WsLifeTestClient implements LifeTestClient {
     private final String actor;
     private final WebSocket ws;
     private final BlockingQueue<LifeState> states = new LinkedBlockingQueue<>();
+    /* storia completa: ogni lifestate ricevuto, nell'ordine di arrivo (livello 4) */
+    private final List<LifeState> history = Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger msgNum = new AtomicInteger();
     private final LifeState initial;
 
@@ -54,6 +59,11 @@ public final class WsLifeTestClient implements LifeTestClient {
     }
 
     public LifeState initialState() { return initial; }
+
+    /* copia della storia ricevuta finora (non consuma la coda di sendAndAwait) */
+    public List<LifeState> history() {
+        synchronized (history) { return new ArrayList<>(history); }
+    }
 
     @Override public String id() { return id; }
 
@@ -112,7 +122,7 @@ public final class WsLifeTestClient implements LifeTestClient {
             if (last) {
                 LifeState s = LifeState.parse(partial.toString());
                 partial.setLength(0);
-                if (s != null) states.offer(s);
+                if (s != null) { history.add(s); states.offer(s); }
             }
             webSocket.request(1);
             return null;

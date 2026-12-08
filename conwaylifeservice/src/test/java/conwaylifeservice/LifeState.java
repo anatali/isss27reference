@@ -65,6 +65,21 @@ public final class LifeState {
     public int index(int r, int c) { return r * n + c; }
     public boolean isAlive(int r, int c) { return vive.contains(index(r, c)); }
 
+    /* due stati sono uguali se tutti i campi coincidono (serve a confrontare le storie) */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof LifeState)) return false;
+        LifeState s = (LifeState) o;
+        return n == s.n && gen == s.gen && period == s.period && stato.equals(s.stato)
+            && owner.equals(s.owner) && vive.equals(s.vive);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(n, gen, stato, owner, period, vive);
+    }
+
     @Override
     public String toString() {
         return "lifestate(" + n + "," + gen + "," + stato + "," + owner + ","

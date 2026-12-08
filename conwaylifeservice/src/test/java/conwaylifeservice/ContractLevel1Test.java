@@ -37,7 +37,6 @@ import org.junit.Test;
 public class ContractLevel1Test {
 
     private static final String ACTOR = "conwaylifeappl";
-    private static final String DEFAULT_URL = "ws://localhost:8945/ctxconwaylife/" + ACTOR;
     private static String url;
 
     private static final AtomicInteger counter = new AtomicInteger();
@@ -47,36 +46,8 @@ public class ContractLevel1Test {
     // ------------------------------------------------------------ servizio
     @BeforeClass
     public static void activateService() throws Exception {
-        String ext = System.getenv("CONWAYLIFE_URL");
-        if (ext != null && !ext.isBlank()) {
-            url = ext.trim();
-            System.out.println("ContractLevel1Test | servizio esterno " + url);
-            return;
-        }
-        url = DEFAULT_URL;
-        if (reachable(url)) {
-            throw new IllegalStateException("porta 8945 gia' occupata: fermare il servizio "
-                + "o definire CONWAYLIFE_URL per usarlo");
-        }
-        Thread ctx = new Thread(() ->
-            it.unibo.ctxconwaylife.MainCtxconwaylifeKt.main(), "ctxconwaylife"); //"ctxconwaylife" è  il nome del thread
-        ctx.setDaemon(true);
-        ctx.start();
-        long deadline = System.currentTimeMillis() + 30_000;
-        while (!reachable(url)) {
-            if (System.currentTimeMillis() > deadline)
-                throw new IllegalStateException("il Context non risponde su " + url);
-            Thread.sleep(500);
-        }
-        System.out.println("ContractLevel1Test | Context attivo in questo processo");
-    }
-
-    private static boolean reachable(String u) {
-        try (WsLifeTestClient probe = new WsLifeTestClient(u, ACTOR, "p" + counter.incrementAndGet())) {
-            return probe.initialState() != null;
-        } catch (Exception e) {
-            return false;
-        }
+        // attiva il servizio (o lo riusa, se un'altra classe di test l'ha gia' attivato)
+        url = ServiceUnderTest.ensureActive();
     }
 
     // ------------------------------------------------------------ client
