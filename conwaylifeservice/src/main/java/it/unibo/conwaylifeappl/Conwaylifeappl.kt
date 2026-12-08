@@ -34,7 +34,9 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 			   val N        = lfsupport.n        //D1: lfsupport e' il POJO della figura (withobj)
 			   var Owner    = "none"
 			   var Running  = false
-			   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
+			   var Period   = 500L                                        //ms, D4
+			   var Epoch    = 0           //epoca dell'avvio corrente: i tick di epoche precedenti si scartano
+			   var TickOk   = false       //il tick appena ricevuto e' dell'epoca corrente
 		
 			   fun fromOwner( c : String ) : Boolean = (c == Owner)
 			   fun stato() : String = if( Running ) "running" else "stopped"
@@ -66,6 +68,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 					transition(edgeName="t05",targetState="handleClear",cond=whenDispatch("clear"))
 					transition(edgeName="t06",targetState="handlePeriod",cond=whenDispatch("period"))
 					transition(edgeName="t07",targetState="handleExit",cond=whenDispatch("exit"))
+					transition(edgeName="t08",targetState="stopped",cond=whenDispatch("tick"))
 				}	 
 				state("running") { //this:State
 					action { //it:State
@@ -73,18 +76,32 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 					}
 					//After Lenzi Aug2002
 					sysaction { //it:State
-				 	 		stateTimer = TimerActor("timer_running", 
-				 	 					  scope, context!!, "local_tout_"+name+"_running", Period.toLong(), name )  //OCT2023; Nov2026: owner=name
 					}	 	 
-					 transition(edgeName="t08",targetState="nextGen",cond=whenTimeout("local_tout_"+name+"_running"))   
-					transition(edgeName="t09",targetState="handleJoin",cond=whenDispatch("join"))
-					transition(edgeName="t010",targetState="handleLeave",cond=whenDispatch("leave"))
-					transition(edgeName="t011",targetState="handleCell",cond=whenDispatch("cell"))
-					transition(edgeName="t012",targetState="handleStart",cond=whenDispatch("start"))
-					transition(edgeName="t013",targetState="handleStop",cond=whenDispatch("stop"))
-					transition(edgeName="t014",targetState="handleClear",cond=whenDispatch("clear"))
-					transition(edgeName="t015",targetState="handlePeriod",cond=whenDispatch("period"))
-					transition(edgeName="t016",targetState="handleExit",cond=whenDispatch("exit"))
+					 transition(edgeName="t09",targetState="handleTick",cond=whenDispatch("tick"))
+					transition(edgeName="t010",targetState="handleJoin",cond=whenDispatch("join"))
+					transition(edgeName="t011",targetState="handleLeave",cond=whenDispatch("leave"))
+					transition(edgeName="t012",targetState="handleCell",cond=whenDispatch("cell"))
+					transition(edgeName="t013",targetState="handleStart",cond=whenDispatch("start"))
+					transition(edgeName="t014",targetState="handleStop",cond=whenDispatch("stop"))
+					transition(edgeName="t015",targetState="handleClear",cond=whenDispatch("clear"))
+					transition(edgeName="t016",targetState="handlePeriod",cond=whenDispatch("period"))
+					transition(edgeName="t017",targetState="handleExit",cond=whenDispatch("exit"))
+				}	 
+				state("handleTick") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "tick" && checkMsgContent( Term.createTerm("tick(E)"), Term.createTerm("tick(E)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								 TickOk = ( payloadArg(0).toInt() == Epoch )  
+						}
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="nextGen", cond=doswitchGuarded({ TickOk  
+					}) )
+					transition( edgeName="goto",targetState="running", cond=doswitchGuarded({! ( TickOk  
+					) }) )
 				}	 
 				state("nextGen") { //this:State
 					action { //it:State
@@ -94,6 +111,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						)
 						if(  ! Running  
 						 ){CommUtils.outmagenta("$name | gen ${lfsupport.gen}: griglia vuota o stabile, gioco fermo")
+						forward("clockoff", "clockoff($Epoch)" ,"lifeclock" ) 
 						}
 						//genTimer( actor, state )
 					}
@@ -133,6 +151,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 								if(  fromOwner( payloadArg(0) )  
 								 ){ Owner   = "none"
 												   Running = false
+								forward("clockoff", "clockoff($Epoch)" ,"lifeclock" ) 
 								CommUtils.outblue("$name | l'owner se ne va: gioco fermo, proprieta' libera")
 								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
@@ -150,6 +169,8 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 				}	 
 				state("handleCell") { //this:State
 					action { //it:State
+						CommUtils.outblack("$name in ${currentState.stateName} | $currentMsg | ${Thread.currentThread().getName()} n=${Thread.activeCount()}")
+						 	   
 						   if( currentMsg.msgId( )== "cell" && checkMsgContent( Term.createTerm("cell(C,R,K)"), Term.createTerm("cell(C,R,K)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && ! Running  
@@ -173,7 +194,9 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						   if( currentMsg.msgId( )== "start" && checkMsgContent( Term.createTerm("start(C)"), Term.createTerm("start(C)"), 
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && ! Running  
-								 ){ Running = true  
+								 ){ Running = true
+												   Epoch++
+								forward("clockon", "clockon($Period,$Epoch)" ,"lifeclock" ) 
 								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
@@ -194,6 +217,7 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) ) && Running  
 								 ){ Running = false  
+								forward("clockoff", "clockoff($Epoch)" ,"lifeclock" ) 
 								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}
@@ -234,6 +258,9 @@ class Conwaylifeappl ( name: String, scope: CoroutineScope, isconfined: Boolean=
 						                        currentMsg.msgContent()) ) { //set msgArgList
 								if(  fromOwner( payloadArg(0) )  
 								 ){ Period = payloadArg(1).toLong().coerceIn(50L, 5000L)  
+								if(  Running  
+								 ){forward("clockon", "clockon($Period,$Epoch)" ,"lifeclock" ) 
+								}
 								updateResourceRep( lfsupport.lifestate(stato(), Owner, Period)  
 								)
 								}

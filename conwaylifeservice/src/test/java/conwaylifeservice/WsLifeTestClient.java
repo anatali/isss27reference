@@ -40,6 +40,8 @@ public final class WsLifeTestClient implements LifeTestClient {
     private final BlockingQueue<LifeState> states = new LinkedBlockingQueue<>();
     /* storia completa: ogni lifestate ricevuto, nell'ordine di arrivo (livello 4) */
     private final List<LifeState> history = Collections.synchronizedList(new ArrayList<>());
+    /* istante di arrivo (ms) di ciascuno stato della storia, nello stesso ordine */
+    private final List<Long> arrivals = new ArrayList<>();
     private final AtomicInteger msgNum = new AtomicInteger();
     private final LifeState initial;
 
@@ -65,6 +67,11 @@ public final class WsLifeTestClient implements LifeTestClient {
         synchronized (history) { return new ArrayList<>(history); }
     }
 
+    /* istanti di arrivo, allineati a history() (da chiamare a canale fermo) */
+    public List<Long> arrivals() {
+        synchronized (history) { return new ArrayList<>(arrivals); }
+    }
+
     @Override public String id() { return id; }
 
     @Override
@@ -88,9 +95,12 @@ public final class WsLifeTestClient implements LifeTestClient {
     }
 
     /* scarta gli aggiornamenti ancora in arrivo (prodotti da comandi
-       precedenti, anche di altri client) finche' il canale tace per QUIET_MS */
+       precedenti, anche di altri client) finche' il canale tace per QUIET_MS.
+       Nessun limite sul numero (sotto traffico intenso la coda puo' contenere
+       centinaia di stati), ma al massimo 30 s complessivi. */
     public void settle() {
-        for (int i = 0; i < 50 && nextState(QUIET_MS) != null; i++) { }
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (System.currentTimeMillis() < deadline && nextState(QUIET_MS) != null) { }
     }
 
     @Override
@@ -122,7 +132,10 @@ public final class WsLifeTestClient implements LifeTestClient {
             if (last) {
                 LifeState s = LifeState.parse(partial.toString());
                 partial.setLength(0);
-                if (s != null) { history.add(s); states.offer(s); }
+                if (s != null) {
+                    synchronized (history) { history.add(s); arrivals.add(System.currentTimeMillis()); }
+                    states.offer(s);
+                }
             }
             webSocket.request(1);
             return null;

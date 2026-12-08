@@ -20,6 +20,14 @@ import java.util.List;
  *      passa direttamente a GEN+1
  *  I5  (fra osservatori) due osservatori ricevono la stessa storia
  *
+ * Le invarianti sono proprieta' di SICUREZZA (safety): "non succede mai
+ * niente di sbagliato". Un sistema fermo le rispetta tutte. Serve anche
+ * una proprieta' di VITALITA' (liveness): "prima o poi succede qualcosa
+ * di buono":
+ *  L1  finche' il gioco e' in corso, fra due generazioni (o fra l'avvio e
+ *      la prima generazione) passano al piu' T + tolleranza millisecondi,
+ *      qualunque sia il traffico di messaggi.
+ *
  * Ogni metodo restituisce l'elenco delle violazioni (vuoto se tutto va bene).
  * -----------------------------------------------------------------
  */
@@ -64,6 +72,32 @@ public final class LifeInvariants {
         }
         if (h1.size() != h2.size())
             v.add("I5 (storie di lunghezza diversa) " + w1 + "=" + h1.size() + " " + w2 + "=" + h2.size());
+        return v;
+    }
+
+    /* L1: vitalita' del gioco in corso, misurata sugli istanti di arrivo */
+    public static List<String> liveness(String who, List<LifeState> h, List<Long> t, long toleranceMs) {
+        List<String> v = new ArrayList<>();
+        long lastProgress = -1;
+        for (int i = 1; i < h.size(); i++) {
+            LifeState p = h.get(i - 1), s = h.get(i);
+            long now = t.get(i);
+            if (!p.running()) {                                  // si entra (forse) in running
+                if (s.running()) lastProgress = now;
+                continue;
+            }
+            if (s.gen() == p.gen() + 1) {                        // una generazione: progresso
+                if (lastProgress >= 0 && now - lastProgress > p.period() + toleranceMs)
+                    v.add("L1 (generazione in ritardo: " + (now - lastProgress) + " ms con T = "
+                          + p.period() + ") " + who + " #" + i);
+                lastProgress = now;
+            } else if (lastProgress >= 0 && now - lastProgress > p.period() + toleranceMs) {
+                v.add("L1 (nessuna generazione per " + (now - lastProgress) + " ms con T = "
+                      + p.period() + ", a gioco in corso) " + who + " #" + i + ": " + s);
+                lastProgress = now;                              // una segnalazione per intervallo
+            }
+            if (!s.running()) lastProgress = -1;
+        }
         return v;
     }
 

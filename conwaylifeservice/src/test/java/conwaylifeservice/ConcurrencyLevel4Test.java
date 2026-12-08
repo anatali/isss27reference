@@ -28,7 +28,8 @@ import org.junit.Test;
  *     all'ordine FIFO di ciascuna connessione il servizio torna a riposo
  *     (nessun owner, gioco fermo) comunque si siano intrecciati i flussi.
  * Non si prevede l'esito: si controlla che le storie ricevute dagli
- * osservatori rispettino le invarianti (LifeInvariants).
+ * osservatori rispettino le invarianti di sicurezza (I1-I5, D13) e la
+ * proprieta' di vitalita' L1 (LifeInvariants).
  *
  * Riproducibilita': ogni browser usa un generatore con seme fisso
  * (variabile d'ambiente LIFE_SEED, default 2026): la sequenza di comandi
@@ -39,6 +40,7 @@ public class ConcurrencyLevel4Test {
 
     private static final String ACTOR = ServiceUnderTest.ACTOR;
     private static final int STEPS = 150;           // comandi per ciascun browser
+    private static final long TOLERANCE_MS = 300;   // margine per L1 (consegna, carico della JVM)
     private static String url;
 
     @BeforeClass
@@ -97,6 +99,7 @@ public class ConcurrencyLevel4Test {
             violations.addAll(LifeInvariants.check("v1", h1));
             violations.addAll(LifeInvariants.check("v2", h2));
             violations.addAll(LifeInvariants.sameHistory("v1", h1, "v2", h2));
+            violations.addAll(LifeInvariants.liveness("v1", h1, v1.arrivals(), TOLERANCE_MS));
 
             System.out.println("ConcurrencyLevel4Test | stati ricevuti " + h1.size()
                 + ", generazioni " + LifeInvariants.generations(h1)
@@ -111,6 +114,61 @@ public class ConcurrencyLevel4Test {
                        LifeInvariants.generations(h1) > 0);
         } finally {
             a.close(); b.close(); v1.close(); v2.close();
+        }
+    }
+
+    /*
+     * Vitalita' sotto traffico: l'owner avvia un lampeggiatore (non si ferma mai)
+     * con T = 100 ms; intanto un altro browser invia per 2 s un messaggio ogni
+     * ~10 ms (join e cell, questi ultimi rifiutati). Il ritmo non deve dipendere
+     * dal traffico: devono arrivare circa 20 generazioni, ciascuna entro T + tolleranza.
+     */
+    @Test
+    public void ilRitmoNonDipendeDalTraffico() throws Exception {
+        long seed = seed();
+        WsLifeTestClient v = new WsLifeTestClient(url, ACTOR, "w" + seed);
+        WsLifeTestClient o = new WsLifeTestClient(url, ACTOR, "r" + seed);
+        WsLifeTestClient f = new WsLifeTestClient(url, ACTOR, "f" + seed);
+        try {
+            LifeState start = v.initialState();
+            assertNotNull("lo stato corrente arriva al collegamento", start);
+            assertEquals("all'inizio nessuno e' owner", "none", start.owner());
+            String c = o.id();
+            o.sendAndAwait("join(" + c + ")");
+            o.sendAndAwait("period(" + c + ",100)");
+            o.sendAndAwait("cell(" + c + ",2,1)");
+            o.sendAndAwait("cell(" + c + ",2,2)");
+            o.sendAndAwait("cell(" + c + ",2,3)");
+            assertTrue(o.sendAndAwait("start(" + c + ")").running());
+
+            long end = System.currentTimeMillis() + 2000;      // traffico per 2 s
+            int k = 0;
+            while (System.currentTimeMillis() < end) {
+                f.send((k++ % 2 == 0) ? "join(" + f.id() + ")" : "cell(" + f.id() + ",0,0)");
+                Thread.sleep(10);
+            }
+            o.send("stop(" + c + ")");
+            awaitQuiet(v);              // si esaurisce il traffico ancora in coda: poi nessuna ambiguita'
+            o.send("clear(" + c + ")");
+            o.send("period(" + c + ",500)");
+            o.probe();
+            assertEquals("none", o.sendAndAwait("leave(" + c + ")").owner());
+            awaitQuiet(v);
+
+            List<LifeState> h = v.history();
+            List<String> violations = new ArrayList<>();
+            violations.addAll(LifeInvariants.check(v.id(), h));
+            violations.addAll(LifeInvariants.liveness(v.id(), h, v.arrivals(), TOLERANCE_MS));
+            int gens = LifeInvariants.generations(h);
+            System.out.println("ConcurrencyLevel4Test | traffico: " + k + " messaggi in 2 s, generazioni "
+                + gens + ", violazioni " + violations.size());
+            violations.stream().limit(5).forEach(x -> System.out.println("  " + x));
+            assertTrue("violazioni: " + violations.size()
+                       + (violations.isEmpty() ? "" : ", la prima: " + violations.get(0)),
+                       violations.isEmpty());
+            assertTrue("con T = 100 ms in 2 s servono almeno 10 generazioni, ricevute " + gens, gens >= 10);
+        } finally {
+            f.close(); o.close(); v.close();
         }
     }
 

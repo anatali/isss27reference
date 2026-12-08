@@ -10,8 +10,13 @@ ModelFor Analysis: conwaylifeservice
  * La logica del gioco resta nel dominio (conwaylifedomain-1.0.jar),
  * raggiunto attraverso l'adattatore conwaylifeservice.LifeSupport.
  *
- * Il ritmo delle generazioni non e' un Thread (come in LifeController)
- * ma una transizione a tempo:  whenTimeVarRef $Period -> nextGen
+ * Il ritmo delle generazioni non e' un Thread (come in LifeController):
+ * lo da' l'attore orologio lifeclock, che invia tick ogni Period ms.
+ * Prima era un timer dello stato running (whenTimeVarRef $Period): ogni
+ * messaggio in arrivo, anche rifiutato, lo faceva ripartire, e con un
+ * traffico fitto il gioco non avanzava (trovato da ConcurrencyLevel4Test).
+ * L'epoca E distingue i tick di un avvio da quelli, ancora in viaggio,
+ * di un avvio precedente.
  *
  * C = identificativo del browser (atomo); solo l'owner comanda.
  * -----------------------------------------------------------------
@@ -27,24 +32,31 @@ Dispatch clear  : clear(C)      "pulisce la griglia, solo a gioco fermo (D7)"
 Dispatch exit   : exit(C)       "termina il servizio (D8)"
 Dispatch period : period(C,T)   "millisecondi fra due generazioni (D4)"
   
+// servizio <-> orologio (interni: non fanno parte del contratto con le pagine)
+Dispatch clockon  : clockon(T,E) internal "servizio -> orologio: un tick ogni T ms, epoca E"
+Dispatch clockoff : clockoff(E)  internal "servizio -> orologio: fermati"
+Dispatch tick     : tick(E)      internal "orologio -> servizio: e' ora di una generazione"
+
 // servizio -> pagine: updateResource con
 //   lifestate(N,GEN,STATO,OWNER,T,VIVE)   VIVE = [k1,k2,...], k = r*N + c
 
 Context ctxconwaylife ip [host="localhost" port=8945] 
 
-QActor conwaylifeappl context ctxconwaylife 
+QActor conwaylifeappl context ctxconwaylife  
   withobj lfsupport using "conwaylifeservice.LifeSupport(conwaylifeservice.LifeSupport.sizeFromEnv())"{
 	[#
 	   val N        = lfsupport.n        //D1: lfsupport e' il POJO della figura (withobj)
 	   var Owner    = "none"
 	   var Running  = false
-	   var Period   = 500L                                        //ms, D4 (Long: richiesto da whenTimeVarRef)
+	   var Period   = 500L                                        //ms, D4
+	   var Epoch    = 0           //epoca dell'avvio corrente: i tick di epoche precedenti si scartano
+	   var TickOk   = false       //il tick appena ricevuto e' dell'epoca corrente
 
 	   fun fromOwner( c : String ) : Boolean = (c == Owner)
 	   fun stato() : String = if( Running ) "running" else "stopped"
 	#]
-  
-	State s0 initial{
+   
+	State s0 initial{ 
 		println("$name STARTS N=$N") color blue
 		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 	}
@@ -64,13 +76,15 @@ QActor conwaylifeappl context ctxconwaylife
 		whenMsg clear  -> handleClear
 		whenMsg period -> handlePeriod
 		whenMsg exit   -> handleExit 
+		whenMsg tick   -> stopped        //tick ancora in viaggio dopo uno stop: si scarta
 
 	/* ------------------------------------------------------------
-	 * Gioco in corso: allo scadere di Period si calcola la generazione
+	 * Gioco in corso: a ogni tick dell'orologio si calcola la generazione
 	 * ------------------------------------------------------------ */
 	State running{
 	}
-	Transition t0 whenTimeVarRef $Period -> nextGen
+	Transition t0
+		whenMsg tick   -> handleTick
 		whenMsg join   -> handleJoin
 		whenMsg leave  -> handleLeave
 		whenMsg cell   -> handleCell
@@ -80,6 +94,13 @@ QActor conwaylifeappl context ctxconwaylife
 		whenMsg period -> handlePeriod
 		whenMsg exit   -> handleExit
 
+	State handleTick{
+		onMsg( tick : tick(E) ){
+			[# TickOk = ( payloadArg(0).toInt() == Epoch ) #]
+		}
+	}
+	Goto nextGen if [# TickOk #] else running
+
 	State nextGen{
 		[# val Changed = lfsupport.step()
 		   if( ! Changed || lfsupport.isEmpty() ) Running = false        //D5: stabile o vuota
@@ -87,6 +108,7 @@ QActor conwaylifeappl context ctxconwaylife
 		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #] //D13: ogni generazione
 		if [# ! Running #]{
 			println("$name | gen ${lfsupport.gen}: griglia vuota o stabile, gioco fermo") color magenta
+			forward lifeclock -m clockoff : clockoff($Epoch)
 		}
 	}
 	Goto running if [# Running #] else stopped
@@ -113,6 +135,7 @@ QActor conwaylifeappl context ctxconwaylife
 				[# Owner   = "none"
 				   Running = false
 				#]
+				forward lifeclock -m clockoff : clockoff($Epoch)
 				println("$name | l'owner se ne va: gioco fermo, proprieta' libera") color blue
 				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
@@ -121,6 +144,7 @@ QActor conwaylifeappl context ctxconwaylife
 	Goto running if [# Running #] else stopped
 
 	State handleCell{
+		printCurrentMessage color black
 		onMsg( cell : cell(C,R,K) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D14
 				[# lfsupport.switchCell( payloadArg(1).toInt(), payloadArg(2).toInt() ) #]
@@ -133,7 +157,10 @@ QActor conwaylifeappl context ctxconwaylife
 	State handleStart{
 		onMsg( start : start(C) ){
 			if [# fromOwner( payloadArg(0) ) && ! Running #]{        //D6
-				[# Running = true #]
+				[# Running = true
+				   Epoch++
+				#]
+				forward lifeclock -m clockon : clockon($Period,$Epoch)
 				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
@@ -144,6 +171,7 @@ QActor conwaylifeappl context ctxconwaylife
 		onMsg( stop : stop(C) ){
 			if [# fromOwner( payloadArg(0) ) && Running #]{
 				[# Running = false #]
+				forward lifeclock -m clockoff : clockoff($Epoch)
 				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
@@ -164,6 +192,9 @@ QActor conwaylifeappl context ctxconwaylife
 		onMsg( period : period(C,T) ){
 			if [# fromOwner( payloadArg(0) ) #]{                     //D4
 				[# Period = payloadArg(1).toLong().coerceIn(50L, 5000L) #]
+				if [# Running #]{
+					forward lifeclock -m clockon : clockon($Period,$Epoch)   //nuovo ritmo, stessa epoca
+				}
 				updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 			}
 		}
@@ -182,4 +213,48 @@ QActor conwaylifeappl context ctxconwaylife
 		}
 	}
 	Goto running if [# Running #] else stopped
+}
+
+/*
+ * -----------------------------------------------------------------
+ * lifeclock: l'orologio del gioco
+ * Riceve pochi messaggi (clockon, clockoff): il suo timer non viene
+ * fatto ripartire dal traffico delle pagine, che arriva solo a
+ * conwaylifeappl. Ogni tick porta l'epoca ricevuta con clockon.
+ * -----------------------------------------------------------------
+ */
+QActor lifeclock context ctxconwaylife hidden{
+	[#
+	   var TickPeriod = 500L      //ms fra due tick
+	   var TickEpoch  = 0         //epoca da riportare nei tick
+	#]
+	State s0 initial{
+	}
+	Goto off
+
+	State off{
+	}
+	Transition t0
+		whenMsg clockon  -> setup
+		whenMsg clockoff -> off
+
+	State setup{
+		onMsg( clockon : clockon(T,E) ){
+			[# TickPeriod = payloadArg(0).toLong()
+			   TickEpoch  = payloadArg(1).toInt()
+			#]
+		}
+	}
+	Goto on
+
+	State on{
+	}
+	Transition t0 whenTimeVarRef $TickPeriod -> emitTick
+		whenMsg clockon  -> setup
+		whenMsg clockoff -> off
+
+	State emitTick{
+		forward conwaylifeappl -m tick : tick($TickEpoch)
+	}
+	Goto on
 }

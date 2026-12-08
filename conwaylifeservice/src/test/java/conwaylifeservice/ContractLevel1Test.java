@@ -34,8 +34,8 @@ import org.junit.Test;
  * Non si prova EXIT (D8): terminerebbe il processo.
  * -----------------------------------------------------------------
  */
-public class ContractLevel1Test {
-
+public class ContractLevel1Test {  
+ 
     private static final String ACTOR = "conwaylifeappl";
     private static String url;
 
@@ -52,7 +52,8 @@ public class ContractLevel1Test {
 
     // ------------------------------------------------------------ client
     private WsLifeTestClient browser(String prefix) {
-        WsLifeTestClient c = new WsLifeTestClient(url, ACTOR, prefix + counter.incrementAndGet());
+        WsLifeTestClient c = 
+        		new WsLifeTestClient(url, ACTOR, prefix + counter.incrementAndGet());
         clients.add(c);
         return c;
     }
