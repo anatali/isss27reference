@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Il testing come progetto nel progetto: domande per sistemi client-server e a microservizi</title>
+<style>
+  body { font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif; font-size: 15px; line-height: 1.5;
+         color: #1b2329; background: #ffffff; max-width: 1040px; margin: 32px auto; padding: 0 28px; }
+  h1 { font-size: 28px; margin: 0 0 6px 0; }
+  h2 { font-size: 21px; margin: 38px 0 10px 0; border-bottom: 2px solid #1d5b78; padding-bottom: 4px; }
+  h3 { font-size: 17px; margin: 26px 0 8px 0; color: #1d5b78; }
+  p.sub { color: #56636d; margin: 0 0 22px 0; }
+  code, .mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 13.5px; }
+  pre { font-family: "JetBrains Mono", Consolas, monospace; font-size: 13px; background: #f4f6f8;
+        border: 1px solid #c9d3da; padding: 10px 14px; overflow-x: auto; line-height: 1.4; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px 0; }
+  th, td { border: 1px solid #c9d3da; padding: 6px 9px; vertical-align: top; text-align: left; }
+  th { background: #eef2f5; font-weight: 600; }
+  td.id { white-space: nowrap; font-family: "JetBrains Mono", Consolas, monospace; font-size: 13px; }
+  td.c { text-align: center; white-space: nowrap; }
+  .note { border-left: 4px solid #1d5b78; background: #f4f8fb; padding: 8px 12px; margin: 10px 0; }
+  .note b.t { display: block; color: #1d5b78; margin-bottom: 2px; }
+  .warn { border-left: 4px solid #a3341f; background: #fbf5f3; padding: 8px 12px; margin: 10px 0; }
+  .toc ol { margin: 4px 0; }
+  .small { font-size: 13px; color: #56636d; }
+  @media print { body { margin: 0; } h2 { page-break-after: avoid; } table, .note, .warn, pre { page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<h1>Il testing come progetto nel progetto</h1>
+<p class="sub">Domande per il team di sviluppo, valide per ogni sistema client-server e premessa per i sistemi a microservizi.
+Ingegneria dei sistemi software 2026-2027 · 9 dicembre 2026</p>
+
+<div class="toc">
+<b>Indice</b>
+<ol>
+  <li><a href="#scopo">Scopo e ambito</a></li>
+  <li><a href="#metodo">Come usare le domande: dalla domanda alla issue</a></li>
+  <li><a href="#concetti">Concetti di base</a></li>
+  <li><a href="#cs">Sezione client-server (CS-1 … CS-11)</a></li>
+  <li><a href="#ms">Sezione microservizi (MS-1 … MS-10)</a></li>
+  <li><a href="#ponte">Dal client-server ai microservizi: corrispondenze</a></li>
+  <li><a href="#caso">Il caso conwaylifeservice come verifica</a></li>
+  <li><a href="#rif">Riferimenti</a></li>
+</ol>
+</div>
+
+<!-- ================================================================== -->
+<h2 id="scopo">1. Scopo e ambito</h2>
+
+<p>Questo documento raccoglie in forma organica le domande che un team di sviluppo dovrebbe porsi quando imposta le procedure di
+testing di un sistema distribuito. Le domande riguardano solo il <b>problema</b>: come un sistema riceve comandi, pubblica il proprio
+stato, gestisce più client, il tempo e i guasti. Il <b>dominio</b> applicativo (le regole di un gioco, la logica di un magazzino, il
+calcolo di una mappa) è volutamente ignorato: il suo testing ha domande proprie, in gran parte già note dalla programmazione
+sequenziale.</p>
+
+<p>Tre scelte guidano la raccolta.</p>
+<ul>
+  <li><b>Il testing è un progetto nel progetto.</b> Ha requisiti (isolamento, riproducibilità, indipendenza dal canale), un'architettura
+  (client di prova, rappresentazione dello stato, invarianti, attivazione del servizio) e difetti propri. Le domande servono a progettarlo,
+  non solo a scrivere casi di prova.</li>
+  <li><b>Le domande sono del team.</b> Quasi tutte si risolvono con decisioni tecniche interne. Quelle che toccano i requisiti sono marcate
+  nella colonna <i>Committente</i> e vanno trasformate in domande al committente, come già fatto nell'analisi dei requisiti.</li>
+  <li><b>La sezione client-server è una premessa.</b> Ogni domanda della sezione microservizi generalizza una o più domande della sezione
+  client-server: un sistema a microservizi è, in prima approssimazione, una rete di relazioni client-server, con in più l'assenza di un
+  punto unico che conosce lo stato.</li>
+</ul>
+
+<p>Il caso di studio da cui le domande sono state ricavate è conwaylifeservice: il codice dei test è nel repository
+<a href="https://github.com/anatali/isss27reference/tree/main/conwaylifeservice/src/test/java/conwaylifeservice">isss27reference, cartella
+conwaylifeservice/src/test/java/conwaylifeservice</a>. La sezione 7 mostra come ogni area di domande vi abbia trovato una risposta.</p>
+
+<!-- ================================================================== -->
+<h2 id="metodo">2. Come usare le domande: dalla domanda alla issue</h2>
+
+<p>Ogni domanda ha un identificativo stabile (per esempio <code>CS-3.2</code>) e può diventare una issue di GitHub, con lo stesso schema
+usato per le domande al committente. La differenza è nelle etichette e nella milestone: queste issue appartengono al progetto dei test.</p>
+
+<pre>## Contesto
+&lt;area&gt; · &lt;che cosa del sistema rende necessaria la domanda&gt;
+
+## Domanda
+CS-3.2 · Come sa il test che un comando rifiutato è stato elaborato?
+
+## Opzioni
+- [ ] attesa a tempo fisso
+- [ ] messaggio sonda sulla stessa connessione (barriera FIFO)
+- [ ] il servizio risponde sempre (request/reply)
+
+## Decisione e verifica
+&lt;opzione scelta&gt; · &lt;test o strumento che la verifica&gt;</pre>
+
+<div class="note"><b class="t">&lt;area&gt;</b>Il nome dell'area di domande della sezione 4 o 5 (per esempio «Sincronizzazione»). Serve a raggruppare le issue e a
+scegliere l'etichetta tematica.</div>
+<div class="note"><b class="t">&lt;che cosa del sistema rende necessaria la domanda&gt;</b>Una frase che lega la domanda a una caratteristica concreta del sistema
+sotto test, per esempio «i comandi sono dispatch e un rifiuto non produce messaggi». Senza questo legame la domanda resta generica e non
+si capisce quando la si può chiudere.</div>
+<div class="note"><b class="t">&lt;opzione scelta&gt; · &lt;test o strumento che la verifica&gt;</b>La decisione presa dal team e il riferimento al codice
+che la realizza (una classe di test, un metodo, uno script). Una issue di testing si chiude quando la decisione è <i>verificata</i>, non
+quando è presa.</div>
+
+<p>Creazione da terminale con il programma <code>gh</code> (GitHub CLI), un comando per riga:</p>
+<pre>gh label create testing-progetto
+    --color 1D5B78
+    --description "Domande del progetto dei test"
+
+gh label create sincronizzazione
+    --color 5B8FA8
+
+gh issue create
+    --title "[testing] CS-3.2 · Come sa il test che un comando rifiutato è stato elaborato?"
+    --label testing-progetto
+    --label sincronizzazione
+    --body-file domande-test/CS-3.2.md</pre>
+
+<p class="small">Etichette tematiche suggerite, una per area: <code>confine-contratto</code>, <code>osservabilita</code>,
+<code>sincronizzazione</code>, <code>oracolo</code>, <code>isolamento</code>, <code>concorrenza</code>, <code>tempo-vitalita</code>,
+<code>ciclo-vita-client</code>, <code>ambiente</code>, <code>strumenti</code>, <code>done</code>; per la sezione microservizi il prefisso
+<code>ms-</code>.</p>
+
+<!-- ================================================================== -->
+<h2 id="concetti">3. Concetti di base</h2>
+
+<table>
+<tr><th style="width:24%">Termine</th><th>Significato nel contesto di questo documento</th></tr>
+<tr><td>Sistema sotto test (SUT)</td><td>La parte del sistema di cui si verifica il comportamento; tutto ciò che sta fuori è ambiente, simulato o reale.</td></tr>
+<tr><td>Contratto</td><td>L'insieme dei messaggi che il servizio accetta (ingresso) e di quelli che produce (uscita), con il loro significato. È l'oggetto del testing del problema.</td></tr>
+<tr><td>Oracolo</td><td>Ciò che stabilisce se un risultato osservato è corretto: un valore atteso, una proprietà, un confronto con un'altra implementazione.</td></tr>
+<tr><td>Sonda e barriera FIFO</td><td>Un messaggio che non modifica lo stato ma provoca sempre una risposta; inviato sulla stessa connessione dopo un comando, la sua risposta prova che il comando è stato elaborato, se il canale conserva l'ordine (FIFO: <i>first in, first out</i>).</td></tr>
+<tr><td>Quiescenza</td><td>Condizione in cui il servizio non produce più messaggi per un intervallo stabilito; è un criterio di attesa più debole della sonda, perché dipende da un tempo.</td></tr>
+<tr><td>Invariante</td><td>Proprietà che deve valere in ogni stato osservato, qualunque sia l'ordine dei comandi.</td></tr>
+<tr><td>Sicurezza · vitalità</td><td>Nella classificazione di Lamport: «non succede mai niente di male» (una violazione si mostra in una storia finita) · «prima o poi succede qualcosa di buono» (verificabile da un test solo se si fissa una scadenza).</td></tr>
+<tr><td>Idempotenza</td><td>Un comando ripetuto produce lo stesso effetto di un comando eseguito una volta sola.</td></tr>
+<tr><td>Test instabile (<i>flaky</i>)</td><td>Un test che, a parità di codice, a volte passa e a volte fallisce: quasi sempre segnala un'ipotesi di sincronizzazione sbagliata.</td></tr>
+<tr><td>Mutante</td><td>Una variante del servizio (o di un suo simulatore) con un difetto noto introdotto apposta; serve a verificare che i test lo rilevino.</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="cs">4. Sezione client-server</h2>
+
+<p>Struttura di riferimento: un servizio, che possiede lo stato, e molti client, che inviano comandi e ricevono lo stato. Le domande
+valgono qualunque sia la tecnologia (WebSocket, TCP, HTTP, CoAP, MQTT) e qualunque sia il dominio. Nella colonna <i>Committente</i>:
+<b>no</b> = decisione del team; <b>sì</b> = la risposta dipende dai requisiti e va chiesta.</p>
+
+<h3>CS-1 · Confine e contratto</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-1.1</td><td>Qual è esattamente il sistema sotto test: il solo servizio, il servizio con la sua infrastruttura, o anche i client?</td><td>Stabilisce che cosa si simula e che cosa si usa reale; un confine implicito produce test che verificano l'infrastruttura credendo di verificare il servizio, o viceversa.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-1.2</td><td>Il contratto in ingresso e in uscita è scritto, completo e versionato?</td><td>Un test di contratto senza contratto scritto verifica le abitudini di chi lo ha scritto.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-1.3</td><td>Il contratto è indipendente dalla tecnologia? Si può immaginare lo stesso contratto realizzato con un'altra infrastruttura?</td><td>Se una domanda di test cambia cambiando tecnologia, una scelta tecnologica si è infilata nel problema.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-1.4</td><td>Per ogni comando: quali esiti sono possibili (accettato, rifiutato, ignorato, errore) e come si distinguono dall'esterno?</td><td>Prepara le domande di osservabilità e sincronizzazione; un esito non distinguibile non è verificabile.</td><td class="c">sì, per gli esiti di rifiuto</td></tr>
+<tr><td class="id">CS-1.5</td><td>Quali canali sono ammessi e i test devono coprirli tutti?</td><td>Più canali significano più implementazioni dello stesso contratto da verificare; il test deve poter scegliere il canale come parametro.</td><td class="c">sì</td></tr>
+</table>
+
+<h3>CS-2 · Osservabilità</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-2.1</td><td>Il test osserva lo stato per spinta (il servizio pubblica) o per richiesta (il test interroga)?</td><td>Con la spinta il test deve gestire messaggi non richiesti; con la richiesta deve decidere quando chiedere.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-2.2</td><td>Ogni comando produce un segnale osservabile, anche quando è rifiutato?</td><td>Un rifiuto silenzioso è la causa principale di test bloccati o instabili; è la domanda da cui nasce la sonda.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-2.3</td><td>Un client che si collega riceve subito lo stato corrente?</td><td>Rende possibile leggere lo stato iniziale senza inviare comandi e semplifica la verifica dei client ritardatari.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-2.4</td><td>Lo stato pubblicato è completo o sono differenze?</td><td>Con lo stato completo ogni messaggio è verificabile da solo; con le differenze il test deve ricostruire lo stato e non perdere nulla.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-2.5</td><td>L'osservazione modifica il sistema? (la sonda cambia lo stato? un osservatore in più cambia i tempi?)</td><td>Come in fisica, una misura non deve perturbare la grandezza misurata, o la perturbazione deve essere nota e trascurabile.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-3 · Sincronizzazione fra test e servizio</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-3.1</td><td>Il canale conserva l'ordine dei messaggi di una connessione? Lo si è verificato nell'infrastruttura, non solo supposto?</td><td>È la premessa della barriera FIFO; una garanzia supposta e non verificata è la fonte di difetti più difficili da riprodurre.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-3.2</td><td>Come sa il test che un comando rifiutato è stato elaborato?</td><td>Attese a tempo fisso sono lente sulle macchine veloci e insufficienti su quelle lente; sonda o reply rendono il test deterministico.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-3.3</td><td>Quando il test deve ignorare messaggi prodotti da altri client o da comandi precedenti, con quale criterio li scarta?</td><td>Un messaggio vecchio scambiato per la risposta attesa produce falsi positivi e falsi negativi.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-3.4</td><td>Se si usa la quiescenza, quanto silenzio basta e che cosa succede sotto carico?</td><td>Il criterio dipende dal tempo e dalla quantità di messaggi in coda; va limitato da una scadenza complessiva, non da un numero di messaggi.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-3.5</td><td>Quali tempi massimi di attesa usa il test e da che cosa derivano?</td><td>Ogni scadenza è un'ipotesi sulle prestazioni; se non è motivata, il test diventa instabile cambiando macchina.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-4 · Oracolo</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-4.1</td><td>Per ogni comando, l'esito atteso si può scrivere come valore preciso, o solo come proprietà?</td><td>Distingue i test a valore atteso (contratto) dai test a proprietà (concorrenza, dinamica).</td><td class="c">no</td></tr>
+<tr><td class="id">CS-4.2</td><td>Quali proprietà del problema valgono qualunque sia il dominio (stato monotono, regole di accesso, consistenza fra osservatori)?</td><td>Sono gli oracoli riusabili: non richiedono di sapere che cosa calcola il servizio.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-4.3</td><td>Esiste una seconda implementazione o un simulatore da usare per un confronto (test differenziale)?</td><td>Quando nessuno conosce il valore atteso, due implementazioni indipendenti che concordano sono un oracolo statistico.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-4.4</td><td>Quali trasformazioni dell'ingresso devono lasciare invariato, o trasformare in modo noto, il risultato (test metamorfico)?</td><td>Le simmetrie del problema producono oracoli senza calcolare il risultato, come le leggi di conservazione in fisica.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-5 · Stato e isolamento</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-5.1</td><td>Qual è lo stato iniziale del servizio prima di ogni test e come lo si ripristina dopo, anche se il test fallisce?</td><td>Senza ripristino garantito un test fallito ne fa fallire altri, e la causa si perde.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-5.2</td><td>Il ripristino usa solo il contratto (comandi del servizio) o un accesso privilegiato?</td><td>Il ripristino via contratto verifica anche il contratto, ma eredita i suoi silenzi (CS-2.2); l'accesso privilegiato rompe il confine.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-5.3</td><td>I test sono indipendenti dall'ordine di esecuzione?</td><td>Le infrastrutture di test non garantiscono un ordine; un test che dipende da un altro è un difetto latente.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-5.4</td><td>Ogni test usa identità di client proprie, non riusate da test precedenti?</td><td>Identità riusate ereditano ruoli e stato (per esempio la proprietà di una risorsa).</td><td class="c">no</td></tr>
+<tr><td class="id">CS-5.5</td><td>Il servizio è condiviso fra più classi di test nello stesso processo o attivato una volta per classe?</td><td>Una porta di rete si apre una sola volta: due attivazioni nello stesso processo falliscono.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-6 · Concorrenza</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-6.1</td><td>Quali proprietà di sicurezza devono valere comunque si intreccino i comandi di più client?</td><td>Con più client non si possono enumerare gli intrecci; si verificano invarianti sulla storia osservata.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-6.2</td><td>Come si registra la storia osservata da ogni client (stati e istanti di arrivo)?</td><td>Senza storia non si possono verificare invarianti né vitalità; gli istanti servono per le proprietà con scadenza.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-6.3</td><td>Le sequenze casuali sono riproducibili (seme fisso, registrato nel rapporto)?</td><td>Un errore trovato con un seme casuale non registrato non si può riprodurre né correggere.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-6.4</td><td>Quando un'invariante fallisce, si può ridurre la sequenza al caso minimo?</td><td>Una sequenza di centinaia di comandi non spiega l'errore; il caso minimo sì.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-6.5</td><td>Due osservatori collegati per lo stesso intervallo devono vedere la stessa storia, o basta che convergano?</td><td>È la scelta fra consistenza forte e consistenza finale, già in un sistema con un solo servizio.</td><td class="c">sì</td></tr>
+</table>
+
+<h3>CS-7 · Tempo e vitalità</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-7.1</td><td>Il servizio ha attività guidate dal tempo (timer, scadenze, ritmi)? Come le verifica il test senza dipendere dalla velocità della macchina?</td><td>Un contatore logico pubblicato dal servizio (numero di passo, versione) permette di ragionare sull'ordine senza misurare il tempo.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-7.2</td><td>Quali proprietà di vitalità ha il servizio e con quale scadenza diventano verificabili?</td><td>Le invarianti di sicurezza sono rispettate anche da un servizio fermo; solo la vitalità rileva che il servizio non fa ciò che deve.</td><td class="c">sì, per le scadenze</td></tr>
+<tr><td class="id">CS-7.3</td><td>Il ritmo del servizio resta lo stesso sotto traffico intenso, o il traffico può ritardare indefinitamente le attività a tempo (starvation)?</td><td>È un difetto che compare solo sotto carico e che i test a un comando alla volta non vedono.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-7.4</td><td>Dopo un comando di arresto, attività già avviate possono ancora produrre effetti?</td><td>Messaggi «in volo» rendono non strette le proprietà sull'arresto; serve un meccanismo per scartarli (per esempio un numero di epoca).</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-8 · Ciclo di vita dei client</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-8.1</td><td>Che cosa succede se un client si disconnette senza avvisare (chiusura brusca, rete caduta)?</td><td>Ruoli e risorse assegnati a un client scomparso possono restare bloccati per sempre: è una proprietà di vitalità del sistema.</td><td class="c">sì</td></tr>
+<tr><td class="id">CS-8.2</td><td>Un client che si ricollega è riconosciuto come lo stesso? Con quale identità e chi la garantisce?</td><td>Un'identità dichiarata dal client è verificabile solo come convenzione, non come proprietà di sicurezza.</td><td class="c">sì</td></tr>
+<tr><td class="id">CS-8.3</td><td>Che cosa succede con un client lento che non consuma i messaggi?</td><td>L'infrastruttura può bufferizzare, scartare o disconnettere; il test deve sapere quale, perché cambia ciò che il client osserva.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-8.4</td><td>Il test sa provocare questi casi (chiusura brusca, lentezza) e non solo quelli ordinati?</td><td>I guasti non si verificano descrivendoli; si verificano provocandoli.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-9 · Ambiente di esecuzione</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-9.1</td><td>Lo stesso test gira con il servizio nel processo di test e con un servizio esterno (container, altra macchina)? Come si sceglie?</td><td>Un parametro esterno (per esempio una variabile d'ambiente con l'indirizzo) rende lo stesso test utile in sviluppo e in integrazione.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-9.2</td><td>Quando il servizio è «pronto»? Basta che la porta sia aperta, o devono esistere i componenti che ricevono i messaggi?</td><td>Le infrastrutture aprono spesso la porta prima di aver creato i componenti; un collegamento anticipato produce errori spuri.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-9.3</td><td>Che cosa fa il test se trova un servizio già attivo che non si aspettava?</td><td>Rischio di verificare una versione vecchia senza accorgersene; meglio fallire con un messaggio chiaro o richiedere una scelta esplicita.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-9.4</td><td>Dove finiscono l'output e gli errori del test e del servizio, e chi li legge?</td><td>Un errore registrato come fallimento di inizializzazione non compare sulla console; il team deve sapere dove cercarlo.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-10 · Strumenti e taratura</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-10.1</td><td>I test dipendono da un'astrazione del client (un'interfaccia) o da una classe legata a un canale?</td><td>È il principio di inversione delle dipendenze applicato ai test: cambiare canale non deve richiedere di riscrivere i test.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-10.2</td><td>Esiste un simulatore del servizio, indipendente dall'implementazione reale, su cui sviluppare i test?</td><td>Permette di scrivere i test prima del servizio e di separare i difetti dei test da quelli del servizio.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-10.3</td><td>I test sono stati tarati: falliscono su varianti con difetti noti (mutanti)?</td><td>Un test che non è mai fallito non ha dimostrato di saper rilevare nulla, come uno strumento mai confrontato con un campione.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-10.4</td><td>Come si riconoscono e si trattano i test instabili?</td><td>Un test instabile tollerato educa il team a ignorare i fallimenti.</td><td class="c">no</td></tr>
+</table>
+
+<h3>CS-11 · Criteri di completamento</h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">CS-11.1</td><td>Quali voci della Definition of Done riguardano i test, e come si verifica ciascuna?</td><td>Rende «testato» un predicato verificabile invece di un'impressione.</td><td class="c">sì</td></tr>
+<tr><td class="id">CS-11.2</td><td>Ogni messaggio del contratto e ogni esito di CS-1.4 è coperto da almeno un test?</td><td>Una copertura del contratto è più significativa di una copertura delle righe di codice.</td><td class="c">no</td></tr>
+<tr><td class="id">CS-11.3</td><td>Quali fallimenti bloccano un rilascio e quali producono solo un avviso?</td><td>Senza questa decisione ogni fallimento diventa negoziabile.</td><td class="c">sì</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="ms">5. Sezione microservizi</h2>
+
+<p>Struttura di riferimento: più servizi, ciascuno con il proprio stato, che si scambiano messaggi direttamente o attraverso un
+intermediario (<i>broker</i>: un server che smista i messaggi pubblicati su un canale con nome, la <i>topic</i>, a chi vi è iscritto).
+Ogni area riprende una o più aree della sezione 4 e la estende a un sistema in cui nessun componente conosce lo stato globale.</p>
+
+<div class="note"><b class="t">Fisica: la simultaneità non è assoluta</b>In relatività ristretta due eventi lontani possono apparire in ordine diverso a osservatori
+diversi. Lamport (1978) ha mostrato che nei sistemi distribuiti vale qualcosa di analogo: senza un orologio comune esiste solo un ordine
+parziale fra eventi, quello dato dalla causalità («prima» significa «ha potuto influenzare»). Molte domande di questa sezione derivano
+da qui.</div>
+
+<h3>MS-1 · Confini e contratti fra servizi <span class="small">(estende CS-1)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-1.1</td><td>Per ogni coppia di servizi che comunicano: chi definisce il contratto, il fornitore o chi lo usa?</td><td>I contratti guidati dai consumatori (<i>consumer-driven contracts</i>) fanno sì che il fornitore sappia quali parti del contratto sono davvero usate.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-1.2</td><td>Come si verifica che una nuova versione di un servizio non rompe chi lo usa, senza avviare tutto il sistema?</td><td>Un test di contratto per coppia è più rapido e localizza l'errore meglio di un test dell'intero sistema.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-1.3</td><td>Quali versioni di un contratto devono convivere, e per quanto tempo?</td><td>Nei sistemi a microservizi i rilasci non sono simultanei; la compatibilità all'indietro è una proprietà da verificare.</td><td class="c">sì</td></tr>
+</table>
+
+<h3>MS-2 · Ordine e causalità <span class="small">(estende CS-3)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-2.1</td><td>Quali garanzie di ordine esistono: per connessione, per topic, per chiave, nessuna?</td><td>La barriera FIFO funziona solo dentro una garanzia d'ordine; fra canali diversi non esiste un «prima» globale.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-2.2</td><td>I test fanno ipotesi d'ordine fra messaggi di canali diversi?</td><td>Un'ipotesi di questo tipo produce test che passano in sviluppo e falliscono in produzione.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-2.3</td><td>Serve un ordine causale esplicito (orologi logici, numeri di versione) per verificare la storia?</td><td>Con un contatore logico per servizio la storia si ricostruisce senza confrontare orologi fisici diversi.</td><td class="c">no</td></tr>
+</table>
+
+<h3>MS-3 · Consistenza <span class="small">(estende CS-6.5)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-3.1</td><td>Quale modello di consistenza è richiesto per ogni dato condiviso: forte, causale, finale (<i>eventual</i>)?</td><td>Stabilisce quali storie sono corrette; senza questa scelta non esiste un oracolo per la concorrenza.</td><td class="c">sì</td></tr>
+<tr><td class="id">MS-3.2</td><td>Per la consistenza finale: entro quanto tempo i servizi devono convergere?</td><td>«Prima o poi» è vitalità pura e non è verificabile; con una scadenza diventa un test.</td><td class="c">sì</td></tr>
+<tr><td class="id">MS-3.3</td><td>Un client vede sempre i propri aggiornamenti (<i>read-your-writes</i>) anche se legge da un altro servizio?</td><td>È la violazione di consistenza più visibile agli utenti e la più facile da verificare.</td><td class="c">sì</td></tr>
+</table>
+
+<h3>MS-4 · Guasti parziali <span class="small">(estende CS-8)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-4.1</td><td>Che cosa fa ogni servizio quando un servizio da cui dipende non risponde: attende, riprova, degrada, fallisce?</td><td>In un sistema distribuito il guasto parziale è lo stato normale, non l'eccezione.</td><td class="c">sì, per il degrado</td></tr>
+<tr><td class="id">MS-4.2</td><td>Come si iniettano guasti nei test (servizio fermo, rete lenta, partizione)?</td><td>È l'idea dell'ingegneria del caos: verificare il comportamento provocando il guasto in modo controllato.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-4.3</td><td>Tentativi ripetuti e scadenze sono coerenti fra i servizi di una catena?</td><td>Tentativi ripetuti a più livelli moltiplicano il carico proprio quando il sistema è in difficoltà.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-4.4</td><td>Dopo una partizione di rete, come si riconciliano gli stati divergenti?</td><td>La riconciliazione è un comportamento da verificare, non un dettaglio di realizzazione.</td><td class="c">sì</td></tr>
+</table>
+
+<h3>MS-5 · Consegna dei messaggi <span class="small">(estende CS-2)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-5.1</td><td>Quale garanzia di consegna offre ogni canale: al più una volta, almeno una volta, esattamente una volta?</td><td>Determina se il test deve prevedere messaggi persi, duplicati o entrambi.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-5.2</td><td>I comandi sono idempotenti? Se no, come si riconoscono i duplicati?</td><td>Con la consegna «almeno una volta» un comando non idempotente produce effetti doppi.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-5.3</td><td>Con un broker: quale livello di qualità del servizio si usa, e l'ultimo messaggio viene conservato per chi si iscrive dopo?</td><td>Per MQTT, per esempio, il livello 0 può perdere messaggi e l'opzione <i>retain</i> decide che cosa riceve un iscritto ritardatario.</td><td class="c">no</td></tr>
+</table>
+
+<h3>MS-6 · Eventi e risorse <span class="small">(estende CS-2.3 e CS-2.4)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-6.1</td><td>Lo stato è pubblicato come risorsa (chi arriva legge il valore corrente) o come eventi (chi arriva dopo li perde)?</td><td>Cambia ciò che un osservatore ritardatario può verificare e quindi gli oracoli disponibili.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-6.2</td><td>Gli eventi hanno uno schema versionato? Un consumatore vecchio sopravvive a un evento nuovo?</td><td>Gli eventi sono contratti con molti destinatari sconosciuti al produttore.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-6.3</td><td>Si può riprodurre una sequenza di eventi registrata per ripetere un test (<i>replay</i>)?</td><td>Trasforma un difetto osservato una volta in un caso di prova permanente.</td><td class="c">no</td></tr>
+</table>
+
+<h3>MS-7 · Operazioni su più servizi <span class="small">(estende CS-5)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-7.1</td><td>Quali operazioni coinvolgono più servizi e che cosa succede se una parte fallisce a metà?</td><td>Senza transazioni distribuite servono azioni di compensazione (schema <i>saga</i>), e i loro percorsi vanno verificati come quelli normali.</td><td class="c">sì</td></tr>
+<tr><td class="id">MS-7.2</td><td>Come si porta un sistema di più servizi in uno stato iniziale noto per ogni test?</td><td>Il ripristino di CS-5.1 si moltiplica per il numero di servizi e di archivi di dati.</td><td class="c">no</td></tr>
+</table>
+
+<h3>MS-8 · Osservabilità distribuita <span class="small">(estende CS-6.2 e CS-9.4)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-8.1</td><td>Ogni richiesta porta un identificativo di correlazione che attraversa tutti i servizi?</td><td>Senza correlazione la storia di un'operazione non si ricostruisce dai registri di servizi diversi.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-8.2</td><td>Le tracce distribuite possono servire da oracolo (per esempio «questa operazione non chiama mai quel servizio»)?</td><td>Le tracce rendono verificabili proprietà strutturali del comportamento, non solo dei risultati.</td><td class="c">no</td></tr>
+</table>
+
+<h3>MS-9 · Ambiente e dispiegamento <span class="small">(estende CS-9)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-9.1</td><td>Come si avvia un insieme di servizi per i test (container dichiarati nel test, ambiente condiviso, simulatori)?</td><td>Stabilisce il costo di ogni esecuzione e quindi quanto spesso si eseguono i test.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-9.2</td><td>Come si definisce «pronto» per un insieme di servizi che si avviano in ordine qualunque?</td><td>CS-9.2 moltiplicato per il numero di servizi; serve un controllo di prontezza per servizio.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-9.3</td><td>Quanto l'ambiente di test differisce da quello di produzione, e quali differenze possono nascondere difetti?</td><td>Ogni differenza non dichiarata è un'ipotesi non verificata.</td><td class="c">no</td></tr>
+</table>
+
+<h3>MS-10 · Carico e contropressione <span class="small">(estende CS-7.3 e CS-8.3)</span></h3>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:42%">Domanda</th><th>Perché conta</th><th style="width:9%">Committente</th></tr>
+<tr><td class="id">MS-10.1</td><td>Che cosa succede quando un servizio produce più messaggi di quanti il successivo ne possa consumare?</td><td>Senza un meccanismo di contropressione le code crescono finché un servizio cade, e il guasto si propaga.</td><td class="c">no</td></tr>
+<tr><td class="id">MS-10.2</td><td>Quali obiettivi di prestazione (latenza, capacità) sono parte del contratto e con quale carico si verificano?</td><td>Un obiettivo non dichiarato non è verificabile; un carico non realistico non verifica nulla.</td><td class="c">sì</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="ponte">6. Dal client-server ai microservizi: corrispondenze</h2>
+
+<table>
+<tr><th style="width:30%">Area client-server</th><th style="width:30%">Area microservizi</th><th>Che cosa cambia</th></tr>
+<tr><td>CS-1 Confine e contratto</td><td>MS-1 Contratti fra servizi</td><td>Da un contratto a una rete di contratti, con versioni che convivono.</td></tr>
+<tr><td>CS-2 Osservabilità</td><td>MS-5 Consegna · MS-6 Eventi e risorse</td><td>Il canale può perdere o duplicare; chi pubblica non conosce chi ascolta.</td></tr>
+<tr><td>CS-3 Sincronizzazione</td><td>MS-2 Ordine e causalità</td><td>La barriera FIFO vale solo dentro un canale; fra canali esiste solo l'ordine causale.</td></tr>
+<tr><td>CS-4 Oracolo</td><td>MS-3 Consistenza · MS-8 Osservabilità distribuita</td><td>L'oracolo dipende dal modello di consistenza scelto; le tracce diventano un oracolo strutturale.</td></tr>
+<tr><td>CS-5 Stato e isolamento</td><td>MS-7 Operazioni su più servizi</td><td>Lo stato è distribuito: ripristino e atomicità vanno costruiti.</td></tr>
+<tr><td>CS-6 Concorrenza</td><td>MS-3 Consistenza</td><td>Con un solo servizio la consistenza è quasi gratuita; con più servizi è il problema centrale.</td></tr>
+<tr><td>CS-7 Tempo e vitalità</td><td>MS-3.2 Convergenza · MS-10 Carico</td><td>La vitalità diventa convergenza entro una scadenza, anche sotto carico.</td></tr>
+<tr><td>CS-8 Ciclo di vita dei client</td><td>MS-4 Guasti parziali</td><td>Non cade solo un client: cade un servizio da cui altri dipendono.</td></tr>
+<tr><td>CS-9 Ambiente</td><td>MS-9 Ambiente e dispiegamento</td><td>Un insieme di servizi da avviare, attendere e configurare.</td></tr>
+<tr><td>CS-10 Strumenti e taratura</td><td>MS-4.2 Iniezione di guasti · MS-6.3 Replay</td><td>I simulatori diventano iniettori di guasti e registratori di eventi.</td></tr>
+<tr><td>CS-11 Completamento</td><td>MS-1.2 · MS-10.2</td><td>La Definition of Done include compatibilità e prestazioni.</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="caso">7. Il caso conwaylifeservice come verifica</h2>
+
+<p>Le domande della sezione 4 non sono state scritte a tavolino: quasi tutte sono emerse, in forma più o meno esplicita, durante lo
+sviluppo dei test di conwaylifeservice. La tabella riporta la risposta data nel caso di studio; i file sono nel repository
+<a href="https://github.com/anatali/isss27reference/tree/main/conwaylifeservice/src/test/java/conwaylifeservice">isss27reference</a>.</p>
+
+<table>
+<tr><th style="width:12%">Domanda</th><th>Risposta in conwaylifeservice</th></tr>
+<tr><td class="id">CS-1.3</td><td>Lo stesso contratto è stato immaginato con qak, Spring Boot ed Express: cambiano le realizzazioni, non i messaggi.</td></tr>
+<tr><td class="id">CS-2.2</td><td>No: i comandi sono dispatch e un rifiuto non produce messaggi. Da qui la sonda e, nell'analisi alternativa, la proposta di request/reply.</td></tr>
+<tr><td class="id">CS-2.3</td><td>Sì: il Context invia subito lo stato corrente a ogni connessione WebSocket verso l'attore.</td></tr>
+<tr><td class="id">CS-3.1 · CS-3.2</td><td>Ordine FIFO per connessione verificato nel codice dell'infrastruttura; sonda <code>join(C)</code> sulla stessa connessione del comando (<code>LifeTestClient.probe</code>).</td></tr>
+<tr><td class="id">CS-3.4</td><td>Il metodo <code>settle</code> smetteva di svuotare la coda dopo 50 stati e sotto traffico leggeva un owner superato; ora attende il silenzio con una scadenza complessiva di 30 s.</td></tr>
+<tr><td class="id">CS-5.1 · CS-5.2</td><td>Ripristino via contratto in <code>@After</code>; il primo tentativo attendeva una risposta a uno <code>stop</code> a gioco fermo, che il servizio giustamente non pubblica.</td></tr>
+<tr><td class="id">CS-5.5</td><td><code>ServiceUnderTest</code> attiva il Context una sola volta per processo, dopo che due classi di test avevano tentato di aprire la stessa porta.</td></tr>
+<tr><td class="id">CS-6.1 · CS-6.3</td><td>Invarianti I1–I5 in <code>LifeInvariants</code>; 2 browser × 150 comandi casuali con seme <code>LIFE_SEED</code> in <code>ConcurrencyLevel4Test</code>.</td></tr>
+<tr><td class="id">CS-7.2 · CS-7.3</td><td>Proprietà L1 (fra due generazioni al più T + 300 ms); il test sotto traffico ha rivelato una starvation, corretta con l'attore <code>lifeclock</code>.</td></tr>
+<tr><td class="id">CS-7.4</td><td>Epoche: ogni <code>start</code> incrementa un contatore e i tick di epoche precedenti sono scartati.</td></tr>
+<tr><td class="id">CS-8.1 · CS-8.2</td><td>Aperte: identità dichiarata dal client e liberazione dell'owner affidata alla pagina (riserve 1 e 2, issue A2 e A3 dell'analisi alternativa).</td></tr>
+<tr><td class="id">CS-9.1 · CS-9.3</td><td>Variabile d'ambiente <code>CONWAYLIFE_URL</code>; se la porta è occupata e la variabile manca, il test fallisce in inizializzazione con un messaggio esplicito.</td></tr>
+<tr><td class="id">CS-9.2</td><td>Il Context apre la porta prima di creare gli attori; <code>ensureActive</code> ora attende che l'attore esista prima di sondare la porta.</td></tr>
+<tr><td class="id">CS-10.1</td><td>Interfaccia <code>LifeTestClient</code>; <code>WsConnCaller</code> mostra l'alternativa con l'astrazione <i>Interaction</i> del Protobook, in cui il protocollo è un parametro.</td></tr>
+<tr><td class="id">CS-10.2 · CS-10.3</td><td>Servizio simulato in Python e mutanti (per esempio uno che riavvia il timer a ogni messaggio): il test corretto passa sul simulatore e fallisce sui mutanti.</td></tr>
+</table>
+
+<div class="warn">Le domande della sezione 5 non hanno ancora una risposta nel caso di studio, che ha un solo servizio. Diventano pertinenti
+con il modello <i>conwayactors</i>, in cui le celle sono attori che comunicano con le vicine, e con l'analisi alternativa, che apre il
+servizio a client TCP, CoAP e MQTT.</div>
+
+<!-- ================================================================== -->
+<h2 id="rif">8. Riferimenti</h2>
+<ul>
+  <li>L. Lamport, «Proving the Correctness of Multiprocess Programs», IEEE Transactions on Software Engineering, 1977: introduce le
+  proprietà di sicurezza e vitalità. Elenco delle pubblicazioni dell'autore: <a href="https://lamport.azurewebsites.net/pubs/pubs.html">lamport.azurewebsites.net/pubs/pubs.html</a>.</li>
+  <li>L. Lamport, «Time, Clocks, and the Ordering of Events in a Distributed System», Communications of the ACM, 1978:
+  <a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">time-clocks.pdf</a>.</li>
+  <li>B. Alpern, F. B. Schneider, «Defining Liveness», Information Processing Letters, 1985: ogni proprietà è congiunzione di una
+  proprietà di sicurezza e di una di vitalità.</li>
+  <li>Contratti guidati dai consumatori: documentazione di Pact, <a href="https://docs.pact.io/">docs.pact.io</a>.</li>
+  <li>Servizi in container avviati dai test: <a href="https://testcontainers.com/">testcontainers.com</a>.</li>
+  <li>Ingegneria del caos: <a href="https://principlesofchaos.org/">principlesofchaos.org</a>.</li>
+  <li>Osservazione di risorse in CoAP: <a href="https://www.rfc-editor.org/rfc/rfc7641">RFC 7641</a>.</li>
+  <li>Livelli di qualità del servizio e messaggi conservati in MQTT: specifica OASIS MQTT 5.0,
+  <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html">mqtt-v5.0.html</a>.</li>
+  <li>Tracce distribuite e identificativi di correlazione: <a href="https://opentelemetry.io/docs/">opentelemetry.io/docs</a>.</li>
+  <li>Astrazione <i>Interaction</i> e infrastruttura qak: Protobook, capitolo 9; esempi nel repository
+  <a href="https://github.com/anatali/issLab2026">issLab2026</a>.</li>
+</ul>
+
+</body>
+</html>

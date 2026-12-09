@@ -6,7 +6,7 @@
 <!-- Title: lifeclock Pages: 1 -->
 <svg width="474pt" height="674pt"
  viewBox="0.00 0.00 473.60 673.60" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<metadata id="qak-source"><qak:source xmlns:qak="urn:unibo:qak:source" version="1" model="conwaylifeservice.qak" sha256="a4e532f195f5ec00eeeb405fdfe8b6e02fcc9b457c5cfaa8472c0571c756d2b5" scope="actor" actor="lifeclock" context="ctxconwaylife"><![CDATA[/* Estratto da conwaylifeservice.qak (sha256 a4e532f195f5...): attore lifeclock.
+<metadata id="qak-source"><qak:source xmlns:qak="urn:unibo:qak:source" version="1" model="conwaylifeservice.qak" sha256="800309dae59bb73375b6cf87ed7601719a7a7ff9389dc2f1a08cb640c1dde519" scope="actor" actor="lifeclock" context="ctxconwaylife"><![CDATA[/* Estratto da conwaylifeservice.qak (sha256 800309dae59b...): attore lifeclock.
  * Intestazione del modello senza commenti; attore nel testo originale. */
 System conwaylifeservice
 ModelFor Analysis: conwaylifeservice

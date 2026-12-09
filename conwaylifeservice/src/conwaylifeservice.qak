@@ -60,7 +60,7 @@ QActor conwaylifeappl context ctxconwaylife
 		println("$name STARTS N=$N") color blue
 		updateResource [# lfsupport.lifestate(stato(), Owner, Period) #]
 	}
-	Goto stopped
+	Goto stopped 
 
 	/* ------------------------------------------------------------
 	 * Gioco fermo: celle modificabili, CLEAN attivo
