@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>ContractLevel1Test: lettura del log del 9 dicembre 2026</title>
+<style>
+  body { font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif; font-size: 15px; line-height: 1.5;
+         color: #1b2329; background: #ffffff; max-width: 1040px; margin: 32px auto; padding: 0 28px; }
+  h1 { font-size: 27px; margin: 0 0 6px 0; }
+  h2 { font-size: 20px; margin: 34px 0 10px 0; border-bottom: 2px solid #1d5b78; padding-bottom: 4px; }
+  h3 { font-size: 16.5px; margin: 24px 0 6px 0; color: #1d5b78; }
+  p.sub { color: #56636d; margin: 0 0 20px 0; }
+  code, .mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 13.5px; }
+  pre { font-family: "JetBrains Mono", Consolas, monospace; font-size: 13px; background: #f4f6f8;
+        border: 1px solid #c9d3da; padding: 10px 14px; overflow-x: auto; line-height: 1.4; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px 0; }
+  th, td { border: 1px solid #c9d3da; padding: 6px 9px; vertical-align: top; text-align: left; }
+  th { background: #eef2f5; font-weight: 600; }
+  td.n { white-space: nowrap; font-family: "JetBrains Mono", Consolas, monospace; font-size: 13px; }
+  .note { border-left: 4px solid #1d5b78; background: #f4f8fb; padding: 8px 12px; margin: 10px 0; }
+  .note b.t { display: block; color: #1d5b78; margin-bottom: 2px; }
+  .warn { border-left: 4px solid #a3341f; background: #fbf5f3; padding: 8px 12px; margin: 10px 0; }
+  .test { border: 1px solid #c9d3da; padding: 4px 14px 8px 14px; margin: 14px 0; page-break-inside: avoid; }
+  .test p { margin: 6px 0; }
+  .lbl { color: #56636d; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .small { font-size: 13px; color: #56636d; }
+  @media print { body { margin: 0; } h2 { page-break-after: avoid; } table, .note, .warn, pre { page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<h1>ContractLevel1Test: che cosa dice il log</h1>
+<p class="sub">Esecuzione del 9 dicembre 2026, 16:54:12 – 16:54:24 · file <code>logs/test_conwaylifeservice.log</code> ·
+servizio conwaylifeservice, attore <code>conwaylifeappl</code></p>
+
+<p><b>In sintesi.</b> Sono stati eseguiti gli 11 test del livello 1, cioè del contratto fra le pagine e il servizio, un comando alla
+volta. Tutti superati, in 12,2 s (report JUnit <code>TEST-conwaylifeservice.ContractLevel1Test.xml</code>: 11 test, 0 fallimenti,
+0 errori). I test verificano sette delle sedici decisioni del committente (D3, D4, D7, D9, D10, D11, D14; D8 è esclusa di
+proposito) e due proprietà del contratto che nessuna decisione nomina: la regola del primo owner e l'indifferenza alle celle fuori griglia.</p>
+
+<h2>1. Il log così come è stato scritto</h2>
+<pre>16:54:12.062 ContractLevel1Test - BeforeClass | url=ws://localhost:8945/ctxconwaylife/conwaylifeappl
+16:54:12.241 ContractLevel1Test - ilPrimoJoinDiventaOwnerIlSecondoOsserva
+16:54:12.946 ContractLevel1Test - comandi (D6, D7, D14) - unOsservatoreNonAvviaIlGioco
+16:54:14.127 ContractLevel1Test - barriera FIFO - unOsservatoreNonModificaCelle
+16:54:14.987 ContractLevel1Test - D14 - aGiocoInCorsoLeCelleNonSiModificano
+16:54:16.421 ContractLevel1Test - ritmo (D4) - ilRitmoRestaFraILimiti
+16:54:17.447 ContractLevel1Test - D7 - aGiocoInCorsoCleanEDisattivo
+16:54:18.882 ContractLevel1Test - unaCellaFuoriGrigliaEIgnorata
+16:54:19.721 ContractLevel1Test - seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera
+16:54:21.532 ContractLevel1Test - celle (D3, D14) - lOwnerInverteUnaCella
+16:54:22.389 ContractLevel1Test - D7 - cleanAGiocoFermoSvuotaERiparteDaZero
+16:54:23.550 ContractLevel1Test - D10 - loStessoBrowserRestaOwner</pre>
+
+<p>Ogni riga ha la forma <code>ora · classe - etichetta - nome del test</code> e segna l'<b>inizio</b> di un test. Il log non riporta
+l'esito, che si legge nel report JUnit, e non registra le fasi di preparazione e di ripristino che JUnit esegue attorno a ogni test
+(sezione 3). La prima riga dice dove si trova il servizio: <code>ws://localhost:8945/ctxconwaylife/conwaylifeappl</code> è sia
+l'indirizzo predefinito, quando il Context viene avviato dentro il processo di test, sia quello del container; il log da solo non
+permette di distinguere i due casi.</p>
+
+<div class="note"><b class="t">L'ordine non è quello del codice</b>JUnit 4 non esegue i metodi nell'ordine in cui sono scritti: li
+ordina con un criterio interno, deterministico ma non documentato. Il primo test del file sorgente,
+<code>ilPrimoJoinDiventaOwnerIlSecondoOsserva</code>, è stato eseguito per primo, ma <code>loStessoBrowserRestaOwner</code>, il secondo
+nel file, è stato eseguito per ultimo. Che tutti i test passino in un ordine diverso da quello di scrittura è già una piccola prova di
+isolamento (domanda CS-5.3 del documento sul testing): nessun test dipende dallo stato lasciato da un altro.</div>
+
+<h2>2. Le decisioni del committente citate</h2>
+<table>
+<tr><th style="width:8%">D</th><th style="width:44%">Decisione</th><th>Test che la verificano in questa esecuzione</th></tr>
+<tr><td class="n">D3</td><td>lo stato iniziale si imposta solo con il mouse, cella per cella</td><td>lOwnerInverteUnaCella</td></tr>
+<tr><td class="n">D4</td><td>il ritmo delle generazioni è regolabile dall'owner</td><td>ilRitmoRestaFraILimiti</td></tr>
+<tr><td class="n">D6</td><td>START riprende dalla generazione corrente</td><td>citata nell'etichetta di unOsservatoreNonAvviaIlGioco, ma non verificata (sezione 5)</td></tr>
+<tr><td class="n">D7</td><td>CLEAN è disattivo a gioco in corso</td><td>aGiocoInCorsoCleanEDisattivo, cleanAGiocoFermoSvuotaERiparteDaZero</td></tr>
+<tr><td class="n">D8</td><td>EXIT termina il servizio</td><td>esclusa di proposito: terminerebbe il processo che esegue i test</td></tr>
+<tr><td class="n">D9</td><td>se l'owner esce, il gioco si ferma e la proprietà si libera</td><td>seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera</td></tr>
+<tr><td class="n">D10</td><td>il ruolo resta allo stesso browser, anche se ricarica la pagina</td><td>loStessoBrowserRestaOwner</td></tr>
+<tr><td class="n">D11</td><td>agli osservatori i pulsanti sono nascosti</td><td>unOsservatoreNonModificaCelle, unOsservatoreNonAvviaIlGioco: verificano la regola dal lato del servizio, che è ciò che conta</td></tr>
+<tr><td class="n">D14</td><td>le celle sono modificabili solo a gioco fermo</td><td>aGiocoInCorsoLeCelleNonSiModificano</td></tr>
+</table>
+
+<h2>3. Che cosa succede attorno a ogni test</h2>
+<p>Il servizio è uno solo per tutta la classe. Per questo ogni test è racchiuso fra due fasi che il log non mostra:</p>
+<table>
+<tr><th style="width:18%">Fase</th><th>Che cosa fa</th><th style="width:30%">Perché</th></tr>
+<tr><td><code>@Before</code></td><td>Un browser simulato <code>w…</code> si collega e legge lo stato che il servizio invia subito a ogni nuova connessione; controlla che nessuno sia owner e che il gioco sia fermo.</td><td>Ogni test deve partire dal servizio libero.</td></tr>
+<tr><td>corpo del test</td><td>Uno o più browser simulati (<code>o…</code> per l'owner, <code>b…</code> per gli osservatori) inviano comandi e leggono gli stati pubblicati.</td><td>Verifica una regola del contratto.</td></tr>
+<tr><td><code>@After</code></td><td>L'owner invia <code>stop</code>, <code>clear</code>, <code>period(500)</code>, poi la sonda; infine <code>leave</code>. Tutte le connessioni vengono chiuse.</td><td>Riporta il servizio allo stato iniziale anche se il test è fallito.</td></tr>
+</table>
+<p>Il ripristino usa la sonda perché <code>stop</code> a gioco fermo non produce alcun aggiornamento: senza la sonda il test non saprebbe
+quando i comandi di ripristino sono stati elaborati.</p>
+
+<h2>4. I test in chiaro, nell'ordine di esecuzione</h2>
+<p class="small">Notazione: <code>sendAndAwait</code> invia un comando e attende lo stato pubblicato in risposta; <code>send</code> invia
+senza attendere; <code>probe</code> è la sonda, un <code>join</code> dello stesso client che il servizio elabora sempre e a cui risponde
+sempre pubblicando lo stato. Poiché i messaggi di una connessione sono elaborati nell'ordine di arrivo, la risposta alla sonda prova che
+i comandi precedenti sono stati elaborati, anche quelli rifiutati, che non producono risposta (barriera FIFO).</p>
+
+<div class="test">
+<h3>1 · ilPrimoJoinDiventaOwnerIlSecondoOsserva</h3>
+<p><span class="lbl">Log</span> 16:54:12.241 · nessuna etichetta · durata 0,87 s</p>
+<p><span class="lbl">Regola</span> il primo browser che si collega diventa owner; i successivi sono osservatori (requisito originale, base di D9–D11).</p>
+<p><span class="lbl">Scenario</span> dato il servizio libero, quando <code>o</code> invia <code>join</code> e poi <code>b</code> invia <code>join</code>, allora lo stato pubblicato dopo il secondo join ha ancora owner <code>o</code>.</p>
+</div>
+
+<div class="test">
+<h3>2 · unOsservatoreNonAvviaIlGioco</h3>
+<p><span class="lbl">Log</span> 16:54:12.946 · etichetta «comandi (D6, D7, D14)» · durata 1,18 s</p>
+<p><span class="lbl">Regola</span> solo l'owner comanda il gioco (D11 vista dal servizio).</p>
+<p><span class="lbl">Scenario</span> dato un owner <code>o</code> che ha disegnato il lampeggiatore (tre celle in fila, riga 2, colonne 1–3), quando l'osservatore <code>b</code> invia <code>start</code>, allora, dopo la sonda di <code>b</code>, il gioco è ancora fermo.</p>
+<p><span class="lbl">Meccanismo</span> il <code>start</code> di un osservatore viene ignorato e non produce messaggi: senza sonda il test non distinguerebbe «ignorato» da «non ancora elaborato».</p>
+</div>
+
+<div class="test">
+<h3>3 · unOsservatoreNonModificaCelle</h3>
+<p><span class="lbl">Log</span> 16:54:14.127 · etichetta «barriera FIFO» · durata 0,86 s</p>
+<p><span class="lbl">Regola</span> un osservatore non può modificare la griglia (D11 vista dal servizio).</p>
+<p><span class="lbl">Scenario</span> dato un owner <code>o</code> e un osservatore <code>b</code>, quando <code>b</code> invia <code>cell(b,2,3)</code>, allora, dopo la sonda, le celle vive sono quelle di prima e l'owner è ancora <code>o</code>.</p>
+<p><span class="lbl">Meccanismo</span> l'etichetta nomina il meccanismo invece della regola: è il test usato nelle slide come esempio della barriera FIFO.</p>
+</div>
+
+<div class="test">
+<h3>4 · aGiocoInCorsoLeCelleNonSiModificano</h3>
+<p><span class="lbl">Log</span> 16:54:14.987 · etichetta «D14» · durata 1,43 s</p>
+<p><span class="lbl">Regola</span> D14: le celle si modificano solo a gioco fermo, anche dall'owner.</p>
+<p><span class="lbl">Scenario</span> dato un owner con periodo 5000 ms e il lampeggiatore disegnato, quando avvia il gioco e poi invia <code>cell(o,0,0)</code>, allora, dopo la sonda, la generazione e le celle vive sono le stesse dell'avvio e la cella (0,0) è spenta.</p>
+<p><span class="lbl">Meccanismo</span> il periodo di 5 s garantisce che durante il test non nasca alcuna generazione: così ogni differenza di stato può dipendere solo dal comando rifiutato.</p>
+</div>
+
+<div class="test">
+<h3>5 · ilRitmoRestaFraILimiti</h3>
+<p><span class="lbl">Log</span> 16:54:16.421 · etichetta «ritmo (D4)» · durata 1,03 s</p>
+<p><span class="lbl">Regola</span> D4: l'owner regola il ritmo; il servizio mantiene il periodo fra 50 e 5000 ms.</p>
+<p><span class="lbl">Scenario</span> quando l'owner chiede 10 ms, il periodo pubblicato è 50; quando chiede 100000 ms, è 5000; quando chiede 800 ms, è 800.</p>
+<p><span class="lbl">Nota</span> i limiti 50–5000 ms sono una scelta dell'analisi, non del committente: D4 dice solo che il ritmo è regolabile.</p>
+</div>
+
+<div class="test">
+<h3>6 · aGiocoInCorsoCleanEDisattivo</h3>
+<p><span class="lbl">Log</span> 16:54:17.447 · etichetta «D7» · durata 1,44 s</p>
+<p><span class="lbl">Regola</span> D7: CLEAN non ha effetto a gioco in corso.</p>
+<p><span class="lbl">Scenario</span> dato il lampeggiatore e il gioco avviato con periodo 5000 ms, quando l'owner invia <code>clear</code>, allora, dopo la sonda, il gioco è ancora in corso e le celle vive sono quelle iniziali.</p>
+</div>
+
+<div class="test">
+<h3>7 · unaCellaFuoriGrigliaEIgnorata</h3>
+<p><span class="lbl">Log</span> 16:54:18.882 · nessuna etichetta · durata 0,84 s</p>
+<p><span class="lbl">Regola</span> un comando con coordinate fuori dalla griglia non modifica lo stato (robustezza del contratto; nessuna D lo nomina).</p>
+<p><span class="lbl">Scenario</span> dato un owner, quando invia <code>cell</code> con riga uguale a N (la prima riga che non esiste), allora le celle vive non cambiano.</p>
+<p><span class="lbl">Meccanismo</span> qui basta <code>sendAndAwait</code>: anche quando ignora le coordinate il servizio pubblica lo stato.</p>
+</div>
+
+<div class="test">
+<h3>8 · seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera</h3>
+<p><span class="lbl">Log</span> 16:54:19.721 · nessuna etichetta · durata 1,81 s (la più lunga: servono due owner)</p>
+<p><span class="lbl">Regola</span> D9: se l'owner esce, il gioco si ferma e la proprietà si libera.</p>
+<p><span class="lbl">Scenario</span> dato un owner che ha avviato il lampeggiatore, quando invia <code>leave</code>, allora lo stato pubblicato ha owner <code>none</code> e gioco fermo; un nuovo browser che invia <code>join</code> diventa owner.</p>
+<p><span class="lbl">Limite</span> il test simula l'uscita con il messaggio <code>leave</code>, che la pagina invia quando si chiude. Una chiusura brusca, senza <code>leave</code>, non è verificata (questione aperta: riserva 1 dell'analisi alternativa).</p>
+</div>
+
+<div class="test">
+<h3>9 · lOwnerInverteUnaCella</h3>
+<p><span class="lbl">Log</span> 16:54:21.532 · etichetta «celle (D3, D14)» · durata 0,86 s</p>
+<p><span class="lbl">Regola</span> D3: lo stato iniziale si imposta cella per cella; un clic inverte lo stato della cella. D14 è rispettata perché il gioco è fermo.</p>
+<p><span class="lbl">Scenario</span> dato un owner a gioco fermo, quando invia <code>cell(o,2,3)</code> la cella (2,3) diventa viva; quando lo invia di nuovo, torna morta.</p>
+</div>
+
+<div class="test">
+<h3>10 · cleanAGiocoFermoSvuotaERiparteDaZero</h3>
+<p><span class="lbl">Log</span> 16:54:22.389 · etichetta «D7» · durata 1,16 s</p>
+<p><span class="lbl">Regola</span> D7, caso complementare al test 6: a gioco fermo CLEAN svuota la griglia e riporta la generazione a 0.</p>
+<p><span class="lbl">Scenario</span> dato il lampeggiatore disegnato (le celle vive sono esattamente (2,1), (2,2), (2,3)), quando l'owner invia <code>clear</code>, allora nessuna cella è viva e GEN vale 0.</p>
+</div>
+
+<div class="test">
+<h3>11 · loStessoBrowserRestaOwner</h3>
+<p><span class="lbl">Log</span> 16:54:23.550 · etichetta «D10» · durata 0,72 s</p>
+<p><span class="lbl">Regola</span> D10: il ruolo resta allo stesso browser, anche se la pagina viene ricaricata.</p>
+<p><span class="lbl">Scenario</span> dato un owner <code>o</code>, quando una nuova connessione con lo stesso identificativo invia <code>join</code> (la pagina ricaricata, che ritrova l'identificativo nel <code>localStorage</code> del browser), allora l'owner è ancora <code>o</code>.</p>
+<p><span class="lbl">Limite</span> l'identità è dichiarata dal client: il test verifica la convenzione, non che un altro client non possa usare lo stesso identificativo (riserva 2 dell'analisi alternativa).</p>
+</div>
+
+<h2>5. Osservazioni sulle etichette del log</h2>
+<p>Le etichette rendono il log leggibile senza aprire il codice, ma oggi seguono criteri diversi: alcune citano una decisione (D14),
+altre un gruppo di decisioni (D6, D7, D14), una un meccanismo (barriera FIFO), tre nessun riferimento. Due sono imprecise.</p>
+<table>
+<tr><th style="width:36%">Test</th><th style="width:22%">Etichetta attuale</th><th style="width:16%">Proposta</th><th>Motivo</th></tr>
+<tr><td>ilPrimoJoinDiventaOwnerIlSecondoOsserva</td><td>nessuna</td><td><code>owner</code></td><td>regola del primo owner, requisito originale</td></tr>
+<tr><td>unOsservatoreNonAvviaIlGioco</td><td>comandi (D6, D7, D14)</td><td><code>D11</code></td><td>il test non riguarda la ripresa (D6), CLEAN (D7) o le celle (D14), ma i comandi di un osservatore</td></tr>
+<tr><td>unOsservatoreNonModificaCelle</td><td>barriera FIFO</td><td><code>D11 · sonda</code></td><td>la regola è D11; il meccanismo si può aggiungere</td></tr>
+<tr><td>aGiocoInCorsoLeCelleNonSiModificano</td><td>D14</td><td><code>D14</code></td><td>corretta</td></tr>
+<tr><td>ilRitmoRestaFraILimiti</td><td>ritmo (D4)</td><td><code>D4</code></td><td>corretta</td></tr>
+<tr><td>aGiocoInCorsoCleanEDisattivo</td><td>D7</td><td><code>D7</code></td><td>corretta</td></tr>
+<tr><td>unaCellaFuoriGrigliaEIgnorata</td><td>nessuna</td><td><code>contratto</code></td><td>robustezza, nessuna decisione</td></tr>
+<tr><td>seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera</td><td>nessuna</td><td><code>D9</code></td><td>è esattamente D9</td></tr>
+<tr><td>lOwnerInverteUnaCella</td><td>celle (D3, D14)</td><td><code>D3</code></td><td>D14 è una condizione del test, non ciò che verifica</td></tr>
+<tr><td>cleanAGiocoFermoSvuotaERiparteDaZero</td><td>D7</td><td><code>D7</code></td><td>corretta</td></tr>
+<tr><td>loStessoBrowserRestaOwner</td><td>D10</td><td><code>D10</code></td><td>corretta</td></tr>
+</table>
+
+<div class="note"><b class="t">Una convenzione possibile</b>Etichetta = decisione verificata (<code>Dn</code>) oppure categoria
+(<code>owner</code>, <code>contratto</code>), seguita dal nome del test. Con questa forma un <code>grep "D7"</code> sul log elenca
+esattamente i test che verificano D7, e il log diventa una tabella di tracciabilità fra requisiti e test.</div>
+
+<h2>6. Che cosa resta fuori da questo livello</h2>
+<table>
+<tr><th style="width:12%">Decisione</th><th>Dove si verifica</th></tr>
+<tr><td class="n">D1</td><td>avvio con <code>LIFE_N</code> diverso da 20: test di configurazione, oppure container avviato con <code>-e LIFE_N=30</code></td></tr>
+<tr><td class="n">D2, D5</td><td>dinamica del gioco: livelli 0 e 2 (bordo morto, arresto su griglia vuota o stabile)</td></tr>
+<tr><td class="n">D6</td><td>da aggiungere: stop, poi start, e verifica che GEN riprenda dal valore raggiunto</td></tr>
+<tr><td class="n">D8</td><td>EXIT: solo con il servizio in un processo separato (container), perché termina il processo</td></tr>
+<tr><td class="n">D12, D11 (pagina)</td><td>aspetto della pagina: verifica manuale o test dell'interfaccia nel browser</td></tr>
+<tr><td class="n">D13</td><td>livello 2: la sequenza dei GEN ricevuti non deve avere buchi</td></tr>
+<tr><td class="n">D15</td><td>livello 4 e test di carico: molti osservatori collegati</td></tr>
+<tr><td class="n">D16</td><td>esecuzione con il servizio nel container (<code>CONWAYLIFE_URL</code>) e da un'altra macchina della rete locale</td></tr>
+</table>
+
+<h2>7. Riferimenti</h2>
+<ul>
+  <li>Codice del test: <a href="https://github.com/anatali/isss27reference/blob/main/conwaylifeservice/src/test/java/conwaylifeservice/ContractLevel1Test.java">ContractLevel1Test.java</a>;
+  client simulato: <a href="https://github.com/anatali/isss27reference/blob/main/conwaylifeservice/src/test/java/conwaylifeservice/WsLifeTestClient.java">WsLifeTestClient.java</a>.</li>
+  <li>Configurazione del log dei test: <a href="https://github.com/anatali/isss27reference/blob/main/conwaylifeservice/src/test/resources/logback-test.xml">logback-test.xml</a>.</li>
+  <li>Modello del servizio: <a href="https://github.com/anatali/isss27reference/blob/main/conwaylifeservice/src/conwaylifeservice.qak">conwaylifeservice.qak</a>.</li>
+  <li>Formato dei pattern di Logback: <a href="https://logback.qos.ch/manual/layouts.html">logback.qos.ch/manual/layouts.html</a>.</li>
+  <li>Ordine di esecuzione dei test in JUnit 4: <a href="https://github.com/junit-team/junit4/wiki/Test-execution-order">junit4 wiki, Test execution order</a>.</li>
+</ul>
+
+</body>
+</html>

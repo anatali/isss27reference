@@ -16,6 +16,11 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unibo.basicomm23.utils.CommUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+
 /*
  * ContractLevel1Test
  * -----------------------------------------------------------------
@@ -42,12 +47,18 @@ public class ContractLevel1Test {
     private static final AtomicInteger counter = new AtomicInteger();
     private final List<WsLifeTestClient> clients = new ArrayList<>();
     private WsLifeTestClient owner;          // il client che diventa owner nel test
+    
+    private static final Logger logger = LoggerFactory.getLogger(ContractLevel1Test.class);
 
     // ------------------------------------------------------------ servizio
     @BeforeClass
     public static void activateService() throws Exception {
         // attiva il servizio (o lo riusa, se un'altra classe di test l'ha gia' attivato)
-        url = ServiceUnderTest.ensureActive();
+         url = ServiceUnderTest.ensureActive();
+        CommUtils.outgreen("BeforeClass | url=" + url);
+        //CommUtils.clearlog("./logs/app_conwaylifeservice.log");  //Il file logs/test_conwaylifeservice.log viene riscritto a ogni esecuzione
+         
+        logger.info(  "BeforeClass | url=" + url  );
     }
 
     // ------------------------------------------------------------ client
@@ -82,6 +93,7 @@ public class ContractLevel1Test {
 
     @Before
     public void serviceIsFree() {
+    	//CommUtils.outgreen("Before | serviceIsFree");
         WsLifeTestClient watcher = browser("w");
         LifeState s = watcher.initialState();
         assertNotNull("lo stato corrente arriva al collegamento", s);
@@ -113,6 +125,9 @@ public class ContractLevel1Test {
     // ------------------------------------------------------------ owner (D10, D11)
     @Test
     public void ilPrimoJoinDiventaOwnerIlSecondoOsserva() {
+    	CommUtils.outblue("ilPrimoJoinDiventaOwnerIlSecondoOsserva");
+        logger.info(  "ilPrimoJoinDiventaOwnerIlSecondoOsserva"  );
+
         WsLifeTestClient o = newOwner();
         WsLifeTestClient obs = browser("b");
         LifeState s = obs.sendAndAwait("join(" + obs.id() + ")");
@@ -121,6 +136,8 @@ public class ContractLevel1Test {
 
     @Test
     public void loStessoBrowserRestaOwner() {                       // D10
+    	CommUtils.outblue("loStessoBrowserRestaOwner");
+    	logger.info(  "D10 - loStessoBrowserRestaOwner "  );
         WsLifeTestClient o = newOwner();
         // la pagina ricaricata: nuova connessione, stesso identificativo
         WsLifeTestClient reloaded = new WsLifeTestClient(url, ACTOR, o.id());
@@ -132,6 +149,8 @@ public class ContractLevel1Test {
     // ------------------------------------------------------------ celle (D3, D14)
     @Test
     public void lOwnerInverteUnaCella() {
+    	CommUtils.outblue("lOwnerInverteUnaCella");
+    	logger.info(  "celle (D3, D14) - lOwnerInverteUnaCella "  );
         WsLifeTestClient o = newOwner();
         LifeState s1 = o.sendAndAwait("cell(" + o.id() + ",2,3)");
         assertTrue(s1.isAlive(2, 3));
@@ -141,6 +160,9 @@ public class ContractLevel1Test {
 
     @Test
     public void unaCellaFuoriGrigliaEIgnorata() {
+    	CommUtils.outblue("unaCellaFuoriGrigliaEIgnorata");
+    	logger.info(  "unaCellaFuoriGrigliaEIgnorata "  );
+    	
         WsLifeTestClient o = newOwner();
         LifeState before = o.probe();
         LifeState after = o.sendAndAwait("cell(" + o.id() + "," + before.n() + ",0)");
@@ -149,6 +171,9 @@ public class ContractLevel1Test {
 
     @Test
     public void unOsservatoreNonModificaCelle() {                   // barriera FIFO
+    	CommUtils.outblue("unOsservatoreNonModificaCelle");
+    	logger.info(  "barriera FIFO - unOsservatoreNonModificaCelle "  );
+    	
         WsLifeTestClient o = newOwner();
         WsLifeTestClient obs = browser("b");
         LifeState before = obs.sendAndAwait("join(" + obs.id() + ")");
@@ -161,6 +186,9 @@ public class ContractLevel1Test {
     // ------------------------------------------------------------ comandi (D6, D7, D14)
     @Test
     public void unOsservatoreNonAvviaIlGioco() {
+    	CommUtils.outblue("unOsservatoreNonAvviaIlGioco");
+    	logger.info(  "comandi (D6, D7, D14) - unOsservatoreNonAvviaIlGioco "  );
+    	
         WsLifeTestClient o = newOwner();
         blinker(o);
         WsLifeTestClient obs = browser("b");
@@ -171,6 +199,9 @@ public class ContractLevel1Test {
 
     @Test
     public void aGiocoInCorsoLeCelleNonSiModificano() {             // D14
+    	CommUtils.outblue("aGiocoInCorsoLeCelleNonSiModificano");
+    	logger.info(  "D14 - aGiocoInCorsoLeCelleNonSiModificano "  );
+    	
         WsLifeTestClient o = newOwner();
         o.sendAndAwait("period(" + o.id() + ",5000)");               // nessuna generazione durante il test
         LifeState initial = blinker(o);
@@ -185,6 +216,9 @@ public class ContractLevel1Test {
 
     @Test
     public void aGiocoInCorsoCleanEDisattivo() {                     // D7
+    	CommUtils.outblue("aGiocoInCorsoCleanEDisattivo");
+    	logger.info(  "D7 - aGiocoInCorsoCleanEDisattivo "  );
+    	
         WsLifeTestClient o = newOwner();
         o.sendAndAwait("period(" + o.id() + ",5000)");
         LifeState initial = blinker(o);
@@ -197,6 +231,8 @@ public class ContractLevel1Test {
 
     @Test
     public void cleanAGiocoFermoSvuotaERiparteDaZero() {             // D7
+    	CommUtils.outblue("cleanAGiocoFermoSvuotaERiparteDaZero");
+    	logger.info(  "D7 - cleanAGiocoFermoSvuotaERiparteDaZero "  );
         WsLifeTestClient o = newOwner();
         LifeState s0 = blinker(o);
         assertEquals(cells(s0, new int[]{2, 1}, new int[]{2, 2}, new int[]{2, 3}), s0.vive());
@@ -208,6 +244,9 @@ public class ContractLevel1Test {
     // ------------------------------------------------------------ ritmo (D4)
     @Test
     public void ilRitmoRestaFraILimiti() {
+    	CommUtils.outblue("ilRitmoRestaFraILimiti");
+    	logger.info(  "ritmo (D4) - ilRitmoRestaFraILimiti "  );
+    	
         WsLifeTestClient o = newOwner();
         assertEquals(50, o.sendAndAwait("period(" + o.id() + ",10)").period());
         assertEquals(5000, o.sendAndAwait("period(" + o.id() + ",100000)").period());
@@ -217,6 +256,9 @@ public class ContractLevel1Test {
     // ------------------------------------------------------------ uscita dell'owner (D9)
     @Test
     public void seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera() {
+    	CommUtils.outblue("seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera");
+    	logger.info(  "seLOwnerEsceIlGiocoSiFermaELaProprietaSiLibera "  );
+    	
         WsLifeTestClient o = newOwner();
         o.sendAndAwait("period(" + o.id() + ",5000)");
         blinker(o);

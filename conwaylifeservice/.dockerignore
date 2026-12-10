@@ -1,0 +1,3 @@
+# il contesto di build serve solo per l archivio della distribuzione
+*
+!build/distributions/conwaylifeservice-1.0.tar

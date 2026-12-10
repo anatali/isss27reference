@@ -1,0 +1,32 @@
+# ------------------------------------------------------------------
+# conwaylifeservice: avvio con Docker Compose
+#
+# Prerequisito: l'immagine conwaylifeservice:1.0 (vedi Dockerfile),
+# oppure la distribuzione per costruirla:
+#     gradlew distTar
+#
+# Avvio (costruisce l'immagine se manca):
+#     docker compose -f conwaylifeservice.yaml up -d
+# Con una griglia diversa:
+#     set LIFE_N=30                         (cmd)
+#     docker compose -f conwaylifeservice.yaml up -d
+# Arresto:
+#     docker compose -f conwaylifeservice.yaml down
+#
+# Pagina: http://localhost:8945/conwaylifegui.html
+# ------------------------------------------------------------------
+name: conwaylife
+
+services:
+  conwaylifeservice:
+    image: conwaylifeservice:1.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: conwaylife
+    environment:
+      LIFE_N: ${LIFE_N:-20}        # D1: dimensione della griglia (3..100)
+    ports:
+      - "8945:8945/tcp"            # HTTP, WebSocket, TCP
+      - "8945:8945/udp"            # CoAP
+    restart: unless-stopped

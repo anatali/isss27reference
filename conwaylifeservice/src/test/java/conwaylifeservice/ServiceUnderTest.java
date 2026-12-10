@@ -27,9 +27,9 @@ public final class ServiceUnderTest {
     private ServiceUnderTest() { }
 
     public static synchronized String ensureActive() throws InterruptedException {
-    	CommUtils.outcyan("ServiceUnderTest | ensureActive url=" + url + " CONWAYLIFE_URL=" + System.getenv("CONWAYLIFE_URL"));
         if (url != null) return url;                 // gia' attivo in questa JVM
         String ext = System.getenv("CONWAYLIFE_URL");
+    	CommUtils.outcyan("ServiceUnderTest | ensureActive url=" + url + " ext=" + ext);
         if (ext != null && !ext.isBlank()) {
             url = ext.trim();
             CommUtils.outmagenta("ServiceUnderTest | servizio esterno " + url);

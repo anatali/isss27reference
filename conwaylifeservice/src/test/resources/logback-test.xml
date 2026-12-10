@@ -1,0 +1,28 @@
+<!--
+  logback-test.xml
+  Configurazione di Logback usata SOLO quando si eseguono i test
+  (gradlew test, JUnit in Eclipse): Logback cerca questo file prima
+  di logback.xml, che resta valido per il servizio (gradlew run, Docker).
+
+  Vale per tutto il processo di test: se il Context e' attivato dentro
+  il processo (ServiceUnderTest), anche i log degli attori finiscono qui.
+-->
+<configuration debug="false">
+
+    <!-- file dei test, riscritto a ogni esecuzione -->
+    <appender name="TESTFILE" class="ch.qos.logback.core.FileAppender">
+        <file>logs/test_conwaylifeservice.log</file>
+        <append>false</append>
+        <encoder>
+            <!-- es.: 16:40:51.237 ContractLevel1Test - D14 - aGiocoInCorsoLeCelleNonSiModificano -->
+            <pattern>%d{HH:mm:ss.SSS} %logger{0} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="org.eclipse.californium" level="OFF" />
+
+    <root level="info">
+        <appender-ref ref="TESTFILE" />
+    </root>
+
+</configuration>

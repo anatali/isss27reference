@@ -20,12 +20,17 @@ public class WsConnCaller implements IObserver{
 	private IApplMessage setcell22 = CommUtils.buildDispatch("demo", "cell",   "cell(demo,2,2)", "conwaylifeappl");
 	private IApplMessage setcell32 = CommUtils.buildDispatch("demo", "cell",   "cell(demo,3,2)", "conwaylifeappl");
 	private IApplMessage stop      = CommUtils.buildDispatch("demo", "stop",   "stop(demo)",     "conwaylifeappl");
+	private IApplMessage leave     = CommUtils.buildDispatch("demo", "leave",  "leave(demo)",    "conwaylifeappl");
 	
 	public WsConnCaller() {
+		init();
 		doJob();
+		leave();   //IMPORTANTE!!
+		CommUtils.delay(2000);
+		CommUtils.outgreen("WsConnCaller | BYE");
 	}
 	
-	protected void doJob() {
+	protected void init() {
 		//conn = ConnectionFactory.createClientSupport(ProtocolType.tcp, "localhost", "8945");
 		
 		conn = ConnectionFactory.createClientSupport(ProtocolType.ws, "localhost:8945", "conwaylifeappl");
@@ -34,8 +39,12 @@ public class WsConnCaller implements IObserver{
 			return;
 		}
 		((WsConnection) conn).addObserver(this);
-		CommUtils.outblue(name + " | sending=" + join);
+		
+	}
+	
+	protected void doJob() {
 		try {
+			CommUtils.outblue(name + " | sending=" + join);
 			conn.forward(join);
 			Thread.sleep(1000);
 			CommUtils.outblue(name + " | sending setcells"  );
@@ -51,6 +60,16 @@ public class WsConnCaller implements IObserver{
  			e.printStackTrace();
 		}
 	}
+	
+	protected void leave() {		 
+		try {
+			CommUtils.outblue(name + " | sending=" + leave);
+			conn.forward(leave);
+ 		} catch (Exception e) {
+ 			e.printStackTrace();
+		}
+	}
+
 
 	@Override 
 	public void update(Observable o, Object arg) {

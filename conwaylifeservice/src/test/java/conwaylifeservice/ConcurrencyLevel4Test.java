@@ -12,6 +12,8 @@ import java.util.Random;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unibo.basicomm23.utils.CommUtils;
+
 /*
  * ConcurrencyLevel4Test
  * -----------------------------------------------------------------
@@ -46,6 +48,7 @@ public class ConcurrencyLevel4Test {
     @BeforeClass
     public static void activateService() throws Exception {
         url = ServiceUnderTest.ensureActive();
+        CommUtils.outgreen("BeforeClass | url=" + url);
     }
 
     @Test
