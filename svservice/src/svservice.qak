@@ -1,0 +1,283 @@
+System svservice
+ModelFor Project: svservice
+/*
+ * svservice - sprint 1: il servizio vspace (spazio vettoriale)
+ *
+ * Un servizio per dominio: tre attori con lo stesso contratto e domini diversi
+ *   vspacer2     il piano                     vec([3,1])
+ *   vspacemat2   le matrici 2x2               mat([[1,2],[3,4]])
+ *   vspacepoli3  i polinomi di grado <= 3     poli([1,0,2])          (coefficienti dal termine noto)
+ * Razionali esatti: 3  -2  q(1,3)  q(-5,2). Liste: [vec([1,0]),vec([1,1])]  [2,q(1,3)].
+ *
+ * La logica e' nel dominio (svdomain.Vspace, eliminazione di Gauss sui razionali) e nella
+ * classe svservice.ServizioVspace, che riceve il contenuto della richiesta e restituisce il
+ * contenuto della risposta. Gli attori fanno solo da interfaccia: una richiesta, uno stato,
+ * una risposta  risposta(ok(R))  oppure  risposta(errore('motivo')).
+ * Ogni attore pubblica con updateResource l'ultima richiesta servita: ultima(OP,RISPOSTA).
+ *
+ * Esempio (attore vspacer2): la base non ortogonale del documento sullo spazio duale
+ *   msg(coordinate,request,cliente,vspacer2,coordinate(vec([3,1]),[vec([1,0]),vec([1,1])]),1)
+ *   msg(rcoordinate,reply,vspacer2,cliente,risposta(ok([2,1])),1)
+ */
+ 
+Request combina    : combina(COEFF,VETTORI)   "combinazione lineare c1 v1 + ... + ck vk"
+Reply   rcombina   : risposta(R) for combina     "ok(V) | errore(M)"
+Request dipendenti : dipendenti(VETTORI)      "i vettori sono linearmente dipendenti?"
+Reply   rdipendenti: risposta(R) for dipendenti  "ok(dipendenti(COEFF)) con c1 v1 + ... = 0, oppure ok(indipendenti) | errore(M)"
+Request appartiene : appartiene(V,VETTORI)    "V sta nello span dei vettori?"
+Reply   rappartiene: risposta(R) for appartiene  "ok(si(COEFF)) con c1 v1 + ... = V, oppure ok(no) | errore(M)"
+Request base       : base(VETTORI)            "una base dello span, scelta tra i vettori dati"
+Reply   rbase      : risposta(R) for base        "ok(base(VETTORI)) | errore(M)"
+Request dimensione : dimensione(VETTORI)      "dimensione dello span"
+Reply   rdimensione: risposta(R) for dimensione  "ok(N) | errore(M)"
+Request coordinate : coordinate(V,BASE)       "coordinate di V nella base (anche di un sottospazio)"
+Reply   rcoordinate: risposta(R) for coordinate  "ok(COEFF) | errore(M)"
+Request cambiobase : cambiobase(DA,A)         "matrice M (per righe) con coord_A(v) = M coord_DA(v)"
+Reply   rcambiobase: risposta(R) for cambiobase  "ok(matrice(RIGHE)) | errore(M)"
+Request operazioni : operazioni(X)            "il contratto: dominio e operazioni offerte"
+Reply   roperazioni: risposta(R) for operazioni  "ok(operazioni(dominio(NOME,FUNTORE,DIM),LISTA)) | errore(M)"
+
+Context ctxsvservice ip [ host="localhost" port=8130 ]
+
+/* =========================================================================
+ * vspacer2 - vspace sul dominio R2, il piano: vec([x,y])
+ * ========================================================================= */
+QActor vspacer2 context ctxsvservice {
+	[# val S = svservice.ServizioVspace.perR2() #]
+	State s0 initial{
+		[# CommUtils.outblue("$name | vspace sul dominio " + S.nome() + ": " + S.operazioni()) #]
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State attesa{
+	}
+	Transition t0
+		whenRequest combina    -> eseguiCombina
+		whenRequest dipendenti -> eseguiDipendenti
+		whenRequest appartiene -> eseguiAppartiene
+		whenRequest base       -> eseguiBase
+		whenRequest dimensione -> eseguiDimensione
+		whenRequest coordinate -> eseguiCoordinate
+		whenRequest cambiobase -> eseguiCambiobase
+		whenRequest operazioni -> eseguiOperazioni
+
+	State eseguiCombina{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo combina with rcombina : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDipendenti{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dipendenti with rdipendenti : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiAppartiene{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo appartiene with rappartiene : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiBase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo base with rbase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDimensione{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dimensione with rdimensione : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCoordinate{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo coordinate with rcoordinate : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCambiobase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo cambiobase with rcambiobase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiOperazioni{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo operazioni with roperazioni : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+}
+
+/* =========================================================================
+ * vspacemat2 - vspace sul dominio Mat2, le matrici 2x2: mat([[a,b],[c,d]])
+ * ========================================================================= */
+QActor vspacemat2 context ctxsvservice {
+	[# val S = svservice.ServizioVspace.perMat2() #]
+	State s0 initial{
+		[# CommUtils.outblue("$name | vspace sul dominio " + S.nome() + ": " + S.operazioni()) #]
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State attesa{
+	}
+	Transition t0
+		whenRequest combina    -> eseguiCombina
+		whenRequest dipendenti -> eseguiDipendenti
+		whenRequest appartiene -> eseguiAppartiene
+		whenRequest base       -> eseguiBase
+		whenRequest dimensione -> eseguiDimensione
+		whenRequest coordinate -> eseguiCoordinate
+		whenRequest cambiobase -> eseguiCambiobase
+		whenRequest operazioni -> eseguiOperazioni
+
+	State eseguiCombina{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo combina with rcombina : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDipendenti{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dipendenti with rdipendenti : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiAppartiene{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo appartiene with rappartiene : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiBase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo base with rbase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDimensione{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dimensione with rdimensione : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCoordinate{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo coordinate with rcoordinate : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCambiobase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo cambiobase with rcambiobase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiOperazioni{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo operazioni with roperazioni : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+}
+
+/* =========================================================================
+ * vspacepoli3 - vspace sul dominio Poli3, i polinomi di grado <= 3: poli([c0,c1,c2,c3])
+ * ========================================================================= */
+QActor vspacepoli3 context ctxsvservice {
+	[# val S = svservice.ServizioVspace.perPoli(3) #]
+	State s0 initial{
+		[# CommUtils.outblue("$name | vspace sul dominio " + S.nome() + ": " + S.operazioni()) #]
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State attesa{
+	}
+	Transition t0
+		whenRequest combina    -> eseguiCombina
+		whenRequest dipendenti -> eseguiDipendenti
+		whenRequest appartiene -> eseguiAppartiene
+		whenRequest base       -> eseguiBase
+		whenRequest dimensione -> eseguiDimensione
+		whenRequest coordinate -> eseguiCoordinate
+		whenRequest cambiobase -> eseguiCambiobase
+		whenRequest operazioni -> eseguiOperazioni
+
+	State eseguiCombina{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo combina with rcombina : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDipendenti{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dipendenti with rdipendenti : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiAppartiene{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo appartiene with rappartiene : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiBase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo base with rbase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDimensione{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dimensione with rdimensione : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCoordinate{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo coordinate with rcoordinate : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCambiobase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo cambiobase with rcambiobase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiOperazioni{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo operazioni with roperazioni : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+}

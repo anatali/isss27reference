@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>svservice - sprint 0: il dominio</title>
+<style>
+  body { font-family: Georgia, "Times New Roman", serif; max-width: 52rem; margin: 2rem auto; padding: 0 1.2rem;
+         color: #1a1a1a; background: #ffffff; line-height: 1.55; }
+  h1 { font-size: 1.7rem; border-bottom: 2px solid #333; padding-bottom: .3rem; }
+  h2 { font-size: 1.3rem; margin-top: 2.2rem; border-bottom: 1px solid #999; padding-bottom: .2rem; }
+  h3 { font-size: 1.1rem; margin-top: 1.6rem; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size: .9rem; }
+  pre { white-space: pre-wrap; background: #f6f6f6; border: 1px solid #ccc; padding: .7rem .9rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #aaa; padding: .4rem .55rem; vertical-align: top; text-align: left; }
+  th { background: #eeeeee; }
+  .note { border-left: 4px solid #4a6fa5; background: #f3f6fb; padding: .6rem .9rem; margin: 1.1rem 0; }
+  .note .t { font-weight: bold; display: block; margin-bottom: .25rem; }
+  .fis { border-left: 4px solid #8a6d3b; background: #fbf8f1; padding: .6rem .9rem; margin: 1.1rem 0; }
+  .fis .t { font-weight: bold; display: block; margin-bottom: .25rem; }
+  .tesi { border: 1px solid #333; padding: .7rem 1rem; margin: 1.2rem 0; }
+  .small { font-size: .88rem; color: #444; }
+  a { color: #1f4e8c; }
+  @media print { body { max-width: none; } a { color: #000; } }
+</style>
+</head>
+<body>
+<h1>svservice - sprint 0: il dominio</h1>
+<p class="small">Primo passo del progetto svservice (repository isss27reference): una progressione di servizi qak che
+rendono operazionalmente concreti i concetti degli spazi vettoriali. Lo sprint 0 non contiene ancora attori: costruisce
+il dominio su cui i servizi si appoggeranno. Si veda la proposta «Servizi per gli spazi vettoriali». Corso ISS 2026-27.</p>
+
+<div class="tesi">Obiettivo dello sprint 0: esprimere in codice la <b>struttura</b> di spazio vettoriale come contratto
+(<code>Dominio</code>), fornirne tre <b>modelli</b> (il piano, le matrici 2×2, i polinomi di grado ≤ 3) e rendere gli
+<b>assiomi</b> proprietà verificabili, capaci di smascherare un dominio che ha le operazioni giuste ma il comportamento
+sbagliato.</div>
+
+<h2>1. Gli scalari: razionali esatti (<code>Q</code>)</h2>
+<p>Le domande che i servizi dovranno rispondere («questi vettori sono dipendenti?», «questo vettore è nullo?») richiedono
+risposte esatte. Con i <code>double</code> 0.1 + 0.2 vale 0.30000000000000004 e un vettore «quasi nullo» non si distingue
+da uno nullo. Gli scalari sono quindi
+<a href="https://it.wikipedia.org/wiki/Numero_razionale">numeri razionali</a> esatti: <code>Q</code> è una frazione
+num/den di <a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigInteger.html">BigInteger</a>,
+immutabile e sempre ridotta ai minimi termini con den &gt; 0.</p>
+<table>
+<tr><th>Operazione</th><th>Esempio</th></tr>
+<tr><td>costruzione</td><td><code>Q.of(2, 4)</code> = 1/2; <code>Q.of(1, -2)</code> = -1/2</td></tr>
+<tr><td>lettura da testo</td><td><code>Q.parse("-2/5")</code>, <code>Q.parse("-6.28")</code> = -157/25 (un decimale finito è un razionale)</td></tr>
+<tr><td>campo</td><td><code>piu</code>, <code>meno</code>, <code>per</code>, <code>diviso</code>, <code>opposto</code>, <code>inverso</code></td></tr>
+<tr><td>esattezza</td><td><code>Q.parse("0.1").piu(Q.parse("0.2"))</code> = 3/10</td></tr>
+</table>
+<p>I razionali formano un <a href="https://it.wikipedia.org/wiki/Campo_(matematica)">campo</a>, ed è tutto ciò che
+serve agli scalari di uno spazio vettoriale: combinazioni lineari, basi, dimensione e coordinate si comportano
+esattamente come con i reali. Il «piano» di svservice è quindi, a rigore, ℚ² e non ℝ².</p>
+<div class="note"><span class="t">Che cosa si perde con i razionali</span>
+Le radici quadrate in genere non sono razionali: la norma euclidea di (1, 1) è √2. Negli sprint 2 e 3 si lavorerà
+il più possibile con quantità che restano razionali (il quadrato della norma, il prodotto scalare, Gram-Schmidt senza
+normalizzare) e si dirà esplicitamente quando un risultato è approssimato.</div>
+
+<h2>2. Il contratto: <code>Dominio&lt;V&gt;</code></h2>
+<div class="note"><span class="t">Dominio&lt;V&gt;, List&lt;Q&gt;</span>
+Le parentesi angolari indicano un tipo <b>generico</b> di Java. <code>Dominio&lt;V&gt;</code> si legge «dominio i cui
+vettori sono di tipo V»: <code>R2</code> è un <code>Dominio&lt;R2.Coppia&gt;</code>, <code>Poli</code> un
+<code>Dominio&lt;Poli.Polinomio&gt;</code>. Il contratto è scritto una volta sola, per qualunque tipo di vettore.
+<code>List&lt;Q&gt;</code> è una lista di razionali: le coordinate.
+Si veda il <a href="https://docs.oracle.com/javase/tutorial/java/generics/index.html">tutorial sui generici</a>.</div>
+<pre>public interface Dominio&lt;V&gt; {
+    String nome();
+    int dimensione();
+    V zero();
+    V somma(V a, V b);
+    V scala(Q c, V a);
+    List&lt;Q&gt; coordinate(V v);      //nella base canonica
+    V daCoordinate(List&lt;Q&gt; c);
+    //derivate: opposto, differenza, combina, baseCanonica, casuale
+}</pre>
+<p>Le operazioni si dividono in due gruppi, e la divisione è essa stessa un contenuto del corso:</p>
+<table>
+<tr><th>Primitive (le fornisce ogni dominio)</th><th>Derivate (scritte una volta nell'interfaccia)</th></tr>
+<tr><td><code>zero</code>, <code>somma</code>, <code>scala</code>: la struttura</td>
+<td><code>opposto(v)</code> = (-1)·v, <code>differenza</code></td></tr>
+<tr><td><code>coordinate</code>, <code>daCoordinate</code>: la rappresentazione</td>
+<td><code>combina(c, v)</code> = c₁v₁ + … + cₖvₖ, la <b>combinazione lineare</b></td></tr>
+<tr><td></td><td><code>baseCanonica()</code>: i vettori di coordinate (1,0,…), (0,1,…), …</td></tr>
+</table>
+<p>La combinazione lineare, nozione fondamentale, non va programmata per ogni dominio: discende da somma e prodotto per
+scalare. È lo stesso fatto che in matematica si esprime dicendo che basta conoscere le operazioni per sapere che cosa
+è una combinazione lineare.</p>
+<p>La <b>dimensione</b> qui è un dato della rappresentazione (il numero delle coordinate). Il servizio dello sprint 1
+la <b>calcolerà</b> per un sottospazio qualsiasi, generato da una lista di vettori.</p>
+
+<h2>3. Tre modelli della stessa struttura</h2>
+<table>
+<tr><th>Dominio</th><th>Vettori</th><th>Dimensione</th><th>Base canonica</th></tr>
+<tr><td><code>R2</code></td><td><code>Coppia(x, y)</code>, ad esempio (3, 1)</td><td>2</td><td>(1, 0), (0, 1)</td></tr>
+<tr><td><code>Mat2</code></td><td><code>Matrice2(a, b, c, d)</code>, ad esempio [[1, 2], [3, 4]]</td><td>4</td>
+<td>le quattro matrici con un solo 1</td></tr>
+<tr><td><code>Poli.di(3)</code></td><td><code>Polinomio</code>, ad esempio 1 + 2x - (1/3)x³</td><td>4</td><td>1, x, x², x³</td></tr>
+</table>
+<p>Due osservazioni da fare con gli studenti. Le matrici 2×2 e i polinomi di grado ≤ 3 hanno la <b>stessa
+dimensione</b> 4: come spazi vettoriali sono indistinguibili, e le coordinate ne danno la corrispondenza. Il prodotto
+tra matrici e il prodotto tra polinomi <b>non</b> fanno parte della struttura: <code>Mat2</code> e <code>Poli</code> non
+li offrono.</p>
+
+<h2>4. Gli assiomi come proprietà verificabili</h2>
+<p>Il compilatore garantisce che un dominio abbia le operazioni giuste, non che si comportino come in uno spazio
+vettoriale. <code>Assiomi.verifica(dominio, seme, prove)</code> prova ogni assioma su vettori e scalari casuali
+(numeratori in [-9, 9], denominatori in [1, 6]) e riporta il primo controesempio che trova:</p>
+<ul>
+<li>gli otto assiomi: associatività e commutatività della somma, zero, opposto, le due distributività, la
+compatibilità (ck)v = c(kv), l'unità 1v = v;</li>
+<li>tre proprietà della rappresentazione: <code>daCoordinate</code> è l'inversa di <code>coordinate</code>, e
+<code>coordinate</code> è lineare. Sono ciò che autorizzerà i servizi a calcolare sulle coordinate invece che sui
+vettori.</li>
+</ul>
+<p>Un controesempio <b>prova</b> che il dominio non è uno spazio vettoriale; nessun controesempio dopo molte prove è un
+buon indizio, non una dimostrazione. È la stessa asimmetria tra verifica sperimentale e teoria in fisica.</p>
+
+<h3>4.1 Un dominio truccato</h3>
+<p><code>R2Truccato</code> ha la somma giusta e un prodotto per scalare «quasi giusto»: c·(x, y) = (c²x, c²y). Molte
+proprietà reggono (1v = v, (ck)v = c(kv), c(u + v) = cu + cv), ma la verifica lo smaschera:</p>
+<pre>==== R2Truccato   (dimensione 2)
+combinazione:  2*(1, 0) + 3*(0, 1)  =  (4, 9)   coordinate [4, 9]
+  ok    (u + v) + w = u + (v + w)   (200 prove)
+  ...
+  VIOLATO v + (-1)v = 0
+          controesempio: v = (3/5, -1/2)  -&gt;  (6/5, -1)
+  VIOLATO (c + k)v = cv + kv
+          controesempio: c = -5/2, k = 2/5, v = (0, -5/3)  -&gt;  (0, -147/20)  !=  (0, -641/60)
+  VIOLATO coordinate(cv) = c coordinate(v)
+          controesempio: c = 2, v = (7, -1/4)  -&gt;  [28, -1]  !=  [14, -1/2]
+-&gt; NON e' uno spazio vettoriale</pre>
+<p>Già la combinazione 2·(1, 0) + 3·(0, 1) = (4, 9) mostra che qualcosa non va: in uno spazio vettoriale le coordinate
+di 2e₁ + 3e₂ sono 2 e 3.</p>
+
+<h2>5. File e verifica</h2>
+<table>
+<tr><th>File (in <code>src/main/java/svdomain</code>)</th><th>Contenuto</th></tr>
+<tr><td><code>Q.java</code></td><td>razionali esatti</td></tr>
+<tr><td><code>Dominio.java</code></td><td>il contratto, con le operazioni derivate</td></tr>
+<tr><td><code>R2.java</code>, <code>Mat2.java</code>, <code>Poli.java</code></td><td>i tre modelli</td></tr>
+<tr><td><code>Assiomi.java</code></td><td>la verifica degli assiomi</td></tr>
+<tr><td><code>R2Truccato.java</code></td><td>il dominio volutamente sbagliato</td></tr>
+<tr><td><code>DemoSprint0.java</code></td><td>la dimostrazione: basi canoniche, una combinazione, la verifica per ogni dominio</td></tr>
+</table>
+<p>I test JUnit sono in <code>src/test/java/svdomain</code>: <code>QTest</code> (6 test), <code>DominiTest</code>
+(8 test, tra cui il riconoscimento esatto dei tre assiomi violati dal dominio truccato) e <code>PolinomioTest</code>
+(4 test). I 18 test passano con JUnit 4.13 e Java 17.</p>
+<pre>gradlew test        esegue i test
+gradlew demo0       esegue DemoSprint0   (dallo sprint 1 gradlew run avvia il contesto qak)</pre>
+
+<h2>6. Verso lo sprint 1: il servizio <code>vspace</code></h2>
+<p>Lo sprint 1 porterà il dominio dentro un servizio qak, con request e reply per: combinazione lineare, dipendenza
+lineare, appartenenza allo span, estrazione di una base, dimensione di un sottospazio, coordinate in una base
+qualsiasi, matrice di cambio di base. Un solo algoritmo, l'eliminazione di Gauss sulle coordinate, sostiene tutte le
+operazioni. Decisioni da prendere all'inizio dello sprint:</p>
+<ul>
+<li><b>Codifica dei vettori nei messaggi</b>, ad esempio <code>vec([3,1])</code>, <code>mat([[1,2],[3,4]])</code>,
+<code>poli([1,0,2])</code>, con i razionali come <code>q(1,3)</code>: <code>payloadArg</code> toglie gli apici, quindi
+nessun valore deve dipendere da essi.</li>
+<li><b>Un servizio per dominio o un servizio generico</b>, con il dominio indicato nel messaggio.</li>
+</ul>
+
+<h2>Riferimenti</h2>
+<ul>
+<li><a href="https://it.wikipedia.org/wiki/Spazio_vettoriale">Spazio vettoriale</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Numero_razionale">Numero razionale</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Campo_(matematica)">Campo</a> (Wikipedia)</li>
+<li><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigInteger.html">BigInteger</a> (Java 17)</li>
+<li><a href="https://docs.oracle.com/javase/tutorial/java/generics/index.html">Generics</a> (Java tutorial)</li>
+</ul>
+</body>
+</html>
