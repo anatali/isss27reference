@@ -58,13 +58,31 @@ public class CallerVspace {
         //un errore: non e' una base
         mostra("vspacer2", "coordinate(vec([1,1]),[vec([1,0]),vec([2,0])])");
     }
+    
+    public void mostraOperazioni( String attore ) throws Exception {
+		String r = chiedi(attore, "operazioni(x)");
+		if (r.contains("errore(")) CommUtils.outred("   -> " + r); 
+		else CommUtils.outblue("" + r);
+	}
+    public void mostraOperazioniDomini( ) throws Exception {
+    	mostraOperazioni("vspacer2");
+    	mostraOperazioni("vspacemat2");
+    	mostraOperazioni("vspacepoli3");
+    }
 
+    public void vettoriDipendenti() throws Exception {
+		mostra("vspacer2", "dipendenti([vec([1,2]),vec([1,-1])])");  // ok(indipendenti)
+		mostra("vspacer2", "dipendenti([vec([1,2]),vec([2,4])])");   // ok(dipendenti([-2,1])
+	}
+    
     public void close() throws Exception { conn.close(); }
 
     public static void main(String[] args) throws Exception {
         CallerVspace c = new CallerVspace("localhost", "8130");
         if (args.length == 2) c.mostra(args[0], args[1]);
-        else c.esempi();
+        //else c.esempi();
+        //c.mostraOperazioniDomini();
+        else c.vettoriDipendenti();
         c.close();
     }
 }

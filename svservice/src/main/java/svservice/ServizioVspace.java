@@ -41,9 +41,15 @@ public class ServizioVspace<V> {
         this.cod = cod;
     }
 
-    public static ServizioVspace<R2.Coppia>       perR2()          { return new ServizioVspace<>("r2", new R2(), new Codifiche.CodificaR2()); }
-    public static ServizioVspace<Mat2.Matrice2>   perMat2()        { return new ServizioVspace<>("mat2", new Mat2(), new Codifiche.CodificaMat2()); }
-    public static ServizioVspace<Poli.Polinomio>  perPoli(int n)   { Poli p = Poli.di(n); return new ServizioVspace<>("poli" + n, p, new Codifiche.CodificaPoli(p)); }
+    public static ServizioVspace<R2.Coppia>       perR2()          { 
+    	return new ServizioVspace<>("r2", new R2(), new Codifiche.CodificaR2()); 
+    }
+    public static ServizioVspace<Mat2.Matrice2>   perMat2()        { 
+    	return new ServizioVspace<>("mat2", new Mat2(), new Codifiche.CodificaMat2()); 
+    }
+    public static ServizioVspace<Poli.Polinomio>  perPoli(int n)   { 
+    	Poli p = Poli.di(n); return new ServizioVspace<>("poli" + n, p, new Codifiche.CodificaPoli(p)); 
+    }
 
     public String nome() { return nome; }
 

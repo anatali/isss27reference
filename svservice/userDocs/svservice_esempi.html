@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>svservice - esempi delle operazioni per dominio</title>
+<style>
+  body { font-family: Georgia, "Times New Roman", serif; max-width: 52rem; margin: 2rem auto; padding: 0 1.2rem;
+         color: #1a1a1a; background: #ffffff; line-height: 1.55; }
+  h1 { font-size: 1.7rem; border-bottom: 2px solid #333; padding-bottom: .3rem; }
+  h2 { font-size: 1.3rem; margin-top: 2.2rem; border-bottom: 1px solid #999; padding-bottom: .2rem; }
+  h3 { font-size: 1.1rem; margin-top: 1.6rem; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size: .9rem; }
+  pre { white-space: pre-wrap; background: #f6f6f6; border: 1px solid #ccc; padding: .7rem .9rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #aaa; padding: .4rem .55rem; vertical-align: top; text-align: left; }
+  th { background: #eeeeee; }
+  .note { border-left: 4px solid #4a6fa5; background: #f3f6fb; padding: .6rem .9rem; margin: 1.1rem 0; }
+  .note .t { font-weight: bold; display: block; margin-bottom: .25rem; }
+  .fis { border-left: 4px solid #8a6d3b; background: #fbf8f1; padding: .6rem .9rem; margin: 1.1rem 0; }
+  .fis .t { font-weight: bold; display: block; margin-bottom: .25rem; }
+  .tesi { border: 1px solid #333; padding: .7rem 1rem; margin: 1.2rem 0; }
+  .small { font-size: .88rem; color: #444; }
+  a { color: #1f4e8c; }
+  table.es { font-size: .88rem; }
+  table.es td:nth-child(1) { width: 8%; }
+  table.es td:nth-child(2) { width: 30%; word-break: break-word; }
+  table.es td:nth-child(3) { width: 20%; word-break: break-word; }
+  table.es code { font-size: .82rem; }
+  @media print { body { max-width: none; } a { color: #000; } }
+</style>
+</head>
+<body>
+<h1>svservice - esempi delle operazioni per dominio</h1>
+<p class="small">Il servizio vspace dello sprint 1 (modello <code>src/svservice.qak</code>, contesto
+<code>ctxsvservice</code>, porta 8130). Per ciascuno dei tre attori, una tabella con un esempio di richiesta per ogni
+operazione, la risposta effettiva del servizio e il significato che quella risposta ha nel dominio. Corso ISS 2026-27.</p>
+
+<div class="tesi">Le operazioni si invocano con <b>gli stessi messaggi</b> per tutti i domini: è il contratto comune di
+<code>vspacer2</code>, <code>vspacemat2</code> e <code>vspacepoli3</code>. I <b>dati</b> nelle richieste invece sono
+specifici di ciascun dominio, e la stessa risposta (una dimensione, una relazione, una matrice di cambio di base) dice
+cose diverse nel piano, tra le matrici e tra i polinomi.</div>
+
+<h2>1. Il contratto comune</h2>
+<table>
+<tr><th>Richiesta</th><th>Risultato R</th></tr>
+<tr><td><code>combina(COEFF,VETTORI)</code></td><td>il vettore c₁v₁ + … + cₖvₖ</td></tr>
+<tr><td><code>dipendenti(VETTORI)</code></td><td><code>dipendenti(COEFF)</code>, con c₁v₁ + … + cₖvₖ = 0, oppure <code>indipendenti</code></td></tr>
+<tr><td><code>appartiene(V,VETTORI)</code></td><td><code>si(COEFF)</code>, con c₁v₁ + … + cₖvₖ = V, oppure <code>no</code></td></tr>
+<tr><td><code>base(VETTORI)</code></td><td><code>base(VETTORI)</code>: una base dello span, scelta tra i vettori dati</td></tr>
+<tr><td><code>dimensione(VETTORI)</code></td><td>la dimensione dello span</td></tr>
+<tr><td><code>coordinate(V,BASE)</code></td><td>le coordinate di V nella base</td></tr>
+<tr><td><code>cambiobase(DA,A)</code></td><td><code>matrice(RIGHE)</code>, con coord<sub>A</sub>(v) = M · coord<sub>DA</sub>(v)</td></tr>
+<tr><td><code>operazioni(X)</code></td><td>il dominio e l'elenco delle operazioni</td></tr>
+</table>
+<p>I razionali si scrivono <code>3</code>, <code>-2</code>, <code>q(1,3)</code>. Nelle tabelle la colonna «Risposta»
+riporta il risultato <code>ok(R)</code>; nel messaggio di risposta l'attore lo racchiude in <code>risposta(...)</code>,
+ad esempio <code>msg(rcoordinate,reply,vspacer2,cliente,risposta(ok([2,1])),N)</code>. Tutte le risposte sono state
+prodotte da <code>ServizioVspace</code>, la classe usata dagli attori.</p>
+<div class="note"><span class="t">Come provare un esempio</span>
+Con il contesto attivo (<code>gradlew run</code>):
+<code>java callers.CallerVspace vspacer2 "coordinate(vec([3,1]),[vec([1,0]),vec([1,1])])"</code>.
+Il primo argomento è l'attore, cioè il dominio; il secondo la richiesta.</div>
+
+<h2 id="vspacer2">2. <code>vspacer2</code>: R2, il piano</h2>
+<p>Vettori: coppie di razionali (x, y). Codifica: <code>vec([3,1])</code>, <code>vec([q(1,2),-1])</code>. Dimensione 2; base canonica: (1, 0), (0, 1).</p>
+<table class="es"><tr><th>Operazione</th><th>Richiesta</th><th>Risposta</th><th>Significato nel dominio</th></tr>
+<tr><td><code>combina</code></td><td><code>combina([2,1],​[vec([1,0]),​vec([1,1])])</code></td><td><code>ok(vec([3,1]))</code></td><td>La regola del parallelogramma: si percorre due volte e₁ = (1, 0) e una volta e₂ = (1, 1), arrivando al punto (3, 1).</td></tr>
+<tr><td><code>dipendenti</code></td><td><code>dipendenti([vec([1,0]),​vec([0,1]),​vec([3,1])])</code></td><td><code>ok(dipendenti([-3,-1,1]))</code></td><td>Tre vettori del piano sono sempre dipendenti, perché il piano ha dimensione 2. Il testimone dice che (3, 1) = 3·(1, 0) + 1·(0, 1): −3e₁ − e₂ + (3, 1) = 0.</td></tr>
+<tr><td><code>appartiene</code></td><td><code>appartiene(vec([3,6]),​[vec([1,2])])</code></td><td><code>ok(si([3]))</code></td><td>Lo span di (1, 2) è la retta y = 2x per l'origine. (3, 6) sta su quella retta ed è 3 volte (1, 2).</td></tr>
+<tr><td><code>base</code></td><td><code>base([vec([1,2]),​vec([2,4]),​vec([0,1])])</code></td><td><code>ok(base([vec([1,2]),​vec([0,1])]))</code></td><td>(2, 4) è un multiplo di (1, 2), quindi viene scartato. Restano due vettori non allineati, che generano tutto il piano.</td></tr>
+<tr><td><code>dimensione</code></td><td><code>dimensione([vec([1,2]),​vec([2,4]),​vec([q(-1,2),​-1])])</code></td><td><code>ok(1)</code></td><td>I tre vettori sono tutti sulla stessa retta per l'origine, compreso (−1/2, −1), che punta nel verso opposto: lo span è una retta, di dimensione 1.</td></tr>
+<tr><td><code>coordinate</code></td><td><code>coordinate(vec([3,1]),​[vec([1,0]),​vec([1,1])])</code></td><td><code>ok([2,1])</code></td><td>Coordinate in una base obliqua, l'esempio del documento «Spazio duale e base duale»: (3, 1) = 2e₁ + 1e₂. Non sono le componenti cartesiane (3, 1).</td></tr>
+<tr><td><code>cambiobase</code></td><td><code>cambiobase([vec([1,0]),​vec([0,1])],​[vec([1,0]),​vec([1,1])])</code></td><td><code>ok(matrice([[1,-1],​[0,1]]))</code></td><td>Le colonne sono le coordinate dei vettori canonici nella base obliqua: (1, 0) = e₁ e (0, 1) = −e₁ + e₂. Le righe (1, −1) e (0, 1) sono la base duale e¹ = x − y, e² = y: le «misure» che estraggono le coordinate oblique.</td></tr>
+<tr><td><code>operazioni</code></td><td><code>operazioni(x)</code></td><td><code>ok(operazioni(dominio(r2,vec,2),​[combina(coeff,vettori),​dipendenti(vettori),​appartiene(v,vettori),​base(vettori),​dimensione(vettori),​coordinate(v,base),​cambiobase(da,a),​operazioni(x)]))</code></td><td>Il contratto: dominio r2, funtore vec, dimensione 2, e le otto operazioni.</td></tr>
+</table>
+<h2 id="vspacemat2">3. <code>vspacemat2</code>: Mat2, le matrici 2×2</h2>
+<p>Vettori: matrici [[a, b], [c, d]] con la somma e il prodotto per scalare elemento per elemento. Codifica: <code>mat([[1,2],[3,4]])</code> (per righe). Dimensione 4; base canonica: le quattro matrici con un solo 1, nell'ordine a, b, c, d.</p>
+<table class="es"><tr><th>Operazione</th><th>Richiesta</th><th>Risposta</th><th>Significato nel dominio</th></tr>
+<tr><td><code>combina</code></td><td><code>combina([q(1,2),​q(1,2)],​[mat([[1,2],​[3,4]]),​mat([[1,3],​[2,4]])])</code></td><td><code>ok(mat([[1,q(5,2)],​[q(5,2),​4]]))</code></td><td>Per A = [[1,2],[3,4]], la combinazione ½A + ½Aᵀ è la parte simmetrica di A. Il resto, A − (parte simmetrica), è antisimmetrico.</td></tr>
+<tr><td><code>dipendenti</code></td><td><code>dipendenti([mat([[1,0],​[0,1]]),​mat([[0,-1],​[1,0]]),​mat([[3,-2],​[2,3]])])</code></td><td><code>ok(dipendenti([-3,-2,1]))</code></td><td>I = [[1,0],[0,1]] e J = [[0,−1],[1,0]] (la rotazione di 90°) rappresentano i numeri 1 e i. La matrice [[3,−2],[2,3]] è 3I + 2J, cioè il numero complesso 3 + 2i: il testimone −3I − 2J + M = 0 lo dice.</td></tr>
+<tr><td><code>appartiene</code></td><td><code>appartiene(mat([[3,-2],​[2,3]]),​[mat([[1,0],​[0,1]]),​mat([[0,-1],​[1,0]])])</code></td><td><code>ok(si([3,2]))</code></td><td>La stessa matrice sta nello span di I e J, con coordinate 3 e 2. Le matrici aI + bJ formano un sottospazio di dimensione 2 che si comporta come il piano complesso.</td></tr>
+<tr><td><code>base</code></td><td><code>base([mat([[1,0],​[0,0]]),​mat([[0,1],​[1,0]]),​mat([[2,3],​[3,0]]),​mat([[0,0],​[0,1]])])</code></td><td><code>ok(base([mat([[1,0],​[0,0]]),​mat([[0,1],​[1,0]]),​mat([[0,0],​[0,1]])]))</code></td><td>Le matrici simmetriche [[a,b],[b,d]] dipendono da tre numeri. [[2,3],[3,0]] è 2·E₁₁ + 3·S (S = [[0,1],[1,0]]), quindi viene scartata. La base estratta ha 3 elementi.</td></tr>
+<tr><td><code>dimensione</code></td><td><code>dimensione([mat([[1,0],​[0,-1]]),​mat([[0,1],​[0,0]]),​mat([[0,0],​[1,0]]),​mat([[2,3],​[4,-2]])])</code></td><td><code>ok(3)</code></td><td>Le matrici a traccia nulla (a + d = 0) formano un sottospazio di dimensione 3 = 4 − 1: una condizione lineare toglie una dimensione. In fisica le matrici di Pauli sono matrici a traccia nulla, ma con elementi complessi: questo è il loro analogo reale.</td></tr>
+<tr><td><code>coordinate</code></td><td><code>coordinate(mat([[2,3],​[4,-2]]),​[mat([[1,0],​[0,-1]]),​mat([[0,1],​[0,0]]),​mat([[0,0],​[1,0]])])</code></td><td><code>ok([2,3,4])</code></td><td>Nella base H = [[1,0],[0,−1]], E = [[0,1],[0,0]], F = [[0,0],[1,0]] delle matrici a traccia nulla, [[2,3],[4,−2]] = 2H + 3E + 4F: le coordinate si leggono direttamente negli elementi.</td></tr>
+<tr><td><code>cambiobase</code></td><td><code>cambiobase([mat([[1,0],​[0,0]]),​mat([[0,1],​[1,0]]),​mat([[0,0],​[0,1]])],​[mat([[1,0],​[0,1]]),​mat([[1,0],​[0,-1]]),​mat([[0,1],​[1,0]])])</code></td><td><code>ok(matrice([[q(1,2),​0,q(1,2)],​[q(1,2),​0,q(-1,2)],​[0,1,0]]))</code></td><td>Dalla base canonica delle simmetriche alla base I, H, S. Per [[a,b],[b,d]] le nuove coordinate sono (a + d)/2, (a − d)/2, b: la parte isotropa (metà traccia) e la parte senza traccia. In meccanica è la scomposizione dello sforzo in pressione e parte deviatorica.</td></tr>
+<tr><td><code>operazioni</code></td><td><code>operazioni(x)</code></td><td><code>ok(operazioni(dominio(mat2,mat,4),​[combina(coeff,vettori),​dipendenti(vettori),​appartiene(v,vettori),​base(vettori),​dimensione(vettori),​coordinate(v,base),​cambiobase(da,a),​operazioni(x)]))</code></td><td>Il contratto: dominio mat2, funtore mat, dimensione 4.</td></tr>
+</table>
+<h2 id="vspacepoli3">4. <code>vspacepoli3</code>: Poli3, i polinomi di grado ≤ 3</h2>
+<p>Vettori: polinomi c₀ + c₁x + c₂x² + c₃x³. Codifica: <code>poli([1,0,2])</code> = 1 + 2x² (coefficienti dal termine noto; i mancanti valgono 0). Dimensione 4; base canonica: 1, x, x², x³.</p>
+<table class="es"><tr><th>Operazione</th><th>Richiesta</th><th>Risposta</th><th>Significato nel dominio</th></tr>
+<tr><td><code>combina</code></td><td><code>combina([1,-2,1],​[poli([1]),​poli([1,1]),​poli([1,2,1])])</code></td><td><code>ok(poli([0,0,1,0]))</code></td><td>(1 + x)² − 2(1 + x) + 1 = x²: il quadrato di (x + 1) − 1.</td></tr>
+<tr><td><code>dipendenti</code></td><td><code>dipendenti([poli([1,1]),​poli([0,1,1]),​poli([1,2,1])])</code></td><td><code>ok(dipendenti([-1,-1,1]))</code></td><td>(1 + x)² = (1 + x) + (x + x²): il testimone −1, −1, 1 è proprio questa identità.</td></tr>
+<tr><td><code>appartiene</code></td><td><code>appartiene(poli([1,-3,3,-1]),​[poli([-1,1]),​poli([-1,0,1]),​poli([-1,0,0,1])])</code></td><td><code>ok(si([-3,3,-1]))</code></td><td>x − 1, x² − 1, x³ − 1 generano i polinomi che si annullano in x = 1. (1 − x)³ si annulla in 1, quindi ci sta: (1 − x)³ = −3(x − 1) + 3(x² − 1) − (x³ − 1).</td></tr>
+<tr><td><code>base</code></td><td><code>base([poli([1]),​poli([0,0,1]),​poli([2,0,3]),​poli([0,1,0,1]),​poli([1,0,1])])</code></td><td><code>ok(base([poli([1,0,0,0]),​poli([0,0,1,0]),​poli([0,1,0,1])]))</code></td><td>Le combinazioni 2 + 3x² e 1 + x² di 1 e x² vengono scartate. Lo span ha base 1, x², x + x³.</td></tr>
+<tr><td><code>dimensione</code></td><td><code>dimensione([poli([-1,1]),​poli([-1,0,1]),​poli([-1,0,0,1]),​poli([0,-1,0,1])])</code></td><td><code>ok(3)</code></td><td>I polinomi di grado ≤ 3 con p(1) = 0 formano un sottospazio di dimensione 3 = 4 − 1, come le matrici a traccia nulla. x³ − x è ridondante: vale (x³ − 1) − (x − 1).</td></tr>
+<tr><td><code>coordinate</code></td><td><code>coordinate(poli([0,0,0,1]),​[poli([1]),​poli([0,1]),​poli([q(-1,2),​0,q(3,2)]),​poli([0,q(-3,2),​0,q(5,2)])])</code></td><td><code>ok([0,q(3,5),​0,q(2,5)])</code></td><td>La base è formata dai polinomi di Legendre P₀ = 1, P₁ = x, P₂ = (3x² − 1)/2, P₃ = (5x³ − 3x)/2. x³ = (3/5)P₁ + (2/5)P₃: anticipa lo sprint 2, dove questi polinomi nasceranno da Gram-Schmidt.</td></tr>
+<tr><td><code>cambiobase</code></td><td><code>cambiobase([poli([1]),​poli([1,1]),​poli([1,2,1]),​poli([1,3,3,1])],​[poli([1]),​poli([0,1]),​poli([0,0,1]),​poli([0,0,0,1])])</code></td><td><code>ok(matrice([[1,1,1,1],​[0,1,2,3],​[0,0,1,3],​[0,0,0,1]]))</code></td><td>Dalle potenze (1 + x)ᵏ ai monomi. La colonna k contiene i coefficienti binomiali di (1 + x)ᵏ: è il triangolo di Tartaglia.</td></tr>
+<tr><td><code>operazioni</code></td><td><code>operazioni(x)</code></td><td><code>ok(operazioni(dominio(poli3,poli,4),​[combina(coeff,vettori),​dipendenti(vettori),​appartiene(v,vettori),​base(vettori),​dimensione(vettori),​coordinate(v,base),​cambiobase(da,a),​operazioni(x)]))</code></td><td>Il contratto: dominio poli3, funtore poli, dimensione 4.</td></tr>
+</table>
+
+<h2>5. Una stessa operazione, tre significati</h2>
+<table>
+<tr><th>Operazione</th><th>Piano</th><th>Matrici 2×2</th><th>Polinomi di grado ≤ 3</th></tr>
+<tr><td><code>dipendenti</code></td><td>vettori allineati, o tre vettori nel piano</td><td>una matrice che è un numero
+complesso: 3I + 2J</td><td>un'identità algebrica: (1 + x)² = (1 + x) + (x + x²)</td></tr>
+<tr><td><code>dimensione</code></td><td>una retta per l'origine: 1</td><td>le matrici a traccia nulla: 3</td><td>i polinomi con
+p(1) = 0: 3</td></tr>
+<tr><td><code>coordinate</code></td><td>assi obliqui</td><td>gli elementi nella base H, E, F</td><td>lo sviluppo nei
+polinomi di Legendre</td></tr>
+<tr><td><code>cambiobase</code></td><td>la base duale</td><td>parte isotropa e parte senza traccia</td><td>il triangolo
+di Tartaglia</td></tr>
+</table>
+<p>Due regolarità emergono dal confronto. Nei due spazi di dimensione 4, una sola condizione lineare (traccia nulla,
+oppure p(1) = 0) individua un sottospazio di dimensione 3: è il fatto generale che ogni condizione lineare indipendente
+toglie una dimensione. La matrice di cambio di base dice sempre «come si scrivono i vecchi vettori nei nuovi», ma nel
+piano le sue righe diventano le misure della base duale, tra le matrici una scomposizione con significato fisico, tra i
+polinomi una tabella di coefficienti binomiali.</p>
+
+<h2>Riferimenti</h2>
+<ul>
+<li><a href="https://it.wikipedia.org/wiki/Base_(algebra_lineare)">Base</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Matrice_di_cambiamento_di_base">Matrice di cambiamento di base</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Matrici_di_Pauli">Matrici di Pauli</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Polinomi_di_Legendre">Polinomi di Legendre</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Triangolo_di_Tartaglia">Triangolo di Tartaglia</a> (Wikipedia)</li>
+</ul>
+</body>
+</html>
