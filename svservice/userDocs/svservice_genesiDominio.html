@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>svservice - la genesi di Dominio&lt;V&gt;</title>
+<style>
+  body { font-family: Georgia, "Times New Roman", serif; max-width: 52rem; margin: 2rem auto; padding: 0 1.2rem;
+         color: #1a1a1a; background: #ffffff; line-height: 1.55; }
+  h1 { font-size: 1.7rem; border-bottom: 2px solid #333; padding-bottom: .3rem; }
+  h2 { font-size: 1.3rem; margin-top: 2.2rem; border-bottom: 1px solid #999; padding-bottom: .2rem; }
+  h3 { font-size: 1.1rem; margin-top: 1.6rem; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size: .9rem; }
+  pre { white-space: pre-wrap; background: #f6f6f6; border: 1px solid #ccc; padding: .7rem .9rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+  th, td { border: 1px solid #aaa; padding: .4rem .55rem; vertical-align: top; text-align: left; }
+  th { background: #eeeeee; }
+  .note { border-left: 4px solid #4a6fa5; background: #f3f6fb; padding: .6rem .9rem; margin: 1.1rem 0; }
+  .note .t { font-weight: bold; display: block; margin-bottom: .25rem; }
+  .fis { border-left: 4px solid #8a6d3b; background: #fbf8f1; padding: .6rem .9rem; margin: 1.1rem 0; }
+  .fis .t { font-weight: bold; display: block; margin-bottom: .25rem; }
+  .tesi { border: 1px solid #333; padding: .7rem 1rem; margin: 1.2rem 0; }
+  .small { font-size: .88rem; color: #444; }
+  a { color: #1f4e8c; }
+  @media print { body { max-width: none; } a { color: #000; } }
+</style>
+</head>
+<body>
+<h1>svservice - la genesi di <code>Dominio&lt;V&gt;</code></h1>
+<p class="small">Come si è arrivati, nello sprint 0 del progetto svservice, all'interfaccia <code>Dominio&lt;V&gt;</code> e
+alla scelta delle operazioni di base <code>zero</code>, <code>somma</code>, <code>scala</code>. Il percorso parte dalla
+definizione matematica di spazio vettoriale e prende una decisione alla volta, ognuna con le alternative scartate.
+Corso ISS 2026-27.</p>
+
+<div class="tesi">Il codice non nasce dal linguaggio di programmazione ma dal <b>modello</b>: si legge la definizione
+matematica, si separa ciò che è <b>struttura</b> (uguale per tutti gli spazi) da ciò che è <b>oggetto</b> (diverso in
+ogni spazio), e solo allora si sceglie come esprimere la separazione in Java.</div>
+
+<h2>1. Il punto di partenza: la definizione matematica</h2>
+<p>Uno <a href="https://it.wikipedia.org/wiki/Spazio_vettoriale">spazio vettoriale</a> su un campo K è dato da:</p>
+<ul>
+<li>un insieme V, i cui elementi si chiamano vettori;</li>
+<li>un elemento 0 ∈ V;</li>
+<li>un'operazione <b>somma</b> + : V × V → V;</li>
+<li>un'operazione <b>prodotto per uno scalare</b> · : K × V → V;</li>
+<li>otto assiomi che queste operazioni devono rispettare: associatività e commutatività della somma, 0 neutro,
+esistenza dell'opposto, le due distributività, (ck)v = c(kv), 1v = v.</li>
+</ul>
+<p>Si notano subito due livelli. L'insieme V cambia da uno spazio all'altro: coppie, matrici, polinomi. Le operazioni
+e gli assiomi hanno invece sempre la stessa <b>forma</b>. Il resto della genesi consiste nel rendere questa distinzione
+nel codice.</p>
+
+<h2>2. Prima decisione: separare la struttura dagli oggetti</h2>
+<p>La prima idea, in stile a oggetti, è una classe astratta <code>Vettore</code> con un metodo
+<code>v.somma(w)</code>, da cui derivano <code>Coppia</code>, <code>Matrice2</code>, <code>Polinomio</code>. Ha due
+difetti.</p>
+<ol>
+<li><b>Il problema dei metodi binari.</b> La firma <code>Vettore somma(Vettore w)</code> accetta qualunque vettore:
+il compilatore lascia sommare una coppia a un polinomio, e l'errore emerge solo durante l'esecuzione, con un cast
+che fallisce. Il tipo dovrebbe dire «un vettore <b>dello stesso spazio</b>», e una gerarchia di classi non lo dice
+senza complicazioni (i tipi auto-referenziali come <code>Vettore&lt;T extends Vettore&lt;T&gt;&gt;</code>).</li>
+<li><b>Una sola struttura per oggetto.</b> Se la somma è un metodo della coppia, una coppia ha una sola somma. Ma
+sulle stesse coppie si possono definire strutture diverse: lo mostra già <code>R2Truccato</code>, che usa le stesse
+coppie con un altro prodotto per scalare, e lo mostrerà lo sprint 2, con norme diverse sullo stesso dominio.</li>
+</ol>
+<div class="note"><span class="t">Vettore&lt;T extends Vettore&lt;T&gt;&gt;</span>
+Un tipo generico «limitato da se stesso»: dice che <code>T</code> è un vettore che sa sommarsi solo con altri
+<code>T</code>. Funziona, ma è difficile da leggere ed è un sintomo che la struttura è nel posto sbagliato.</div>
+
+<p>La soluzione adottata segue la matematica: lo spazio (la struttura) e i vettori (gli oggetti) sono cose diverse.
+I vettori sono <b>valori semplici</b>, che non sanno nulla di somme: <code>record Coppia(Q x, Q y)</code>. Le
+operazioni stanno in un oggetto separato, il <b>dominio</b>, che le applica ai valori:</p>
+<pre>R2 d = new R2();
+Coppia s = d.somma(R2.v(1, 0), R2.v(1, 1));     //non: v.somma(w)</pre>
+<p>Il parametro di tipo <code>V</code> lega il dominio ai suoi vettori: <code>R2</code> è un
+<code>Dominio&lt;Coppia&gt;</code>, e la sua <code>somma</code> accetta solo coppie. Sommare una coppia a un polinomio
+diventa un errore di compilazione.</p>
+<div class="note"><span class="t">Dominio&lt;V&gt;</span>
+Interfaccia generica: <code>V</code> è il tipo dei vettori, scelto da chi implementa l'interfaccia.
+<code>class R2 implements Dominio&lt;R2.Coppia&gt;</code> fissa V = <code>Coppia</code>, e da quel momento ogni
+<code>V</code> nell'interfaccia vale <code>Coppia</code>. Si veda il
+<a href="https://docs.oracle.com/javase/tutorial/java/generics/index.html">tutorial sui generici</a>.</div>
+
+<div class="note"><span class="t">Un precedente nella libreria Java: Comparable&lt;T&gt; e Comparator&lt;T&gt;</span>
+Java offre due modi di ordinare gli oggetti. Con <code>Comparable&lt;T&gt;</code> è l'oggetto stesso a sapersi
+confrontare (<code>a.compareTo(b)</code>): un solo ordine per classe. Con
+<a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Comparator.html">Comparator&lt;T&gt;</a>
+l'ordine è un oggetto separato (<code>c.compare(a, b)</code>), e sulle stesse stringhe si possono avere l'ordine
+alfabetico, quello per lunghezza, quello che ignora le maiuscole. <code>Dominio&lt;V&gt;</code> sta ai vettori come
+<code>Comparator&lt;T&gt;</code> sta agli oggetti da ordinare: la struttura è fuori dagli elementi, e quindi se ne
+possono avere più d'una.</div>
+
+<h2>3. Seconda decisione: quali operazioni sono primitive</h2>
+<p>Dalla definizione si ricavano tre ingredienti, e diventano i tre metodi primitivi:</p>
+<table>
+<tr><th>Matematica</th><th>Java</th><th>Perché così</th></tr>
+<tr><td>0 ∈ V</td><td><code>V zero()</code></td><td>un elemento distinto dello spazio: un metodo senza argomenti che lo
+restituisce</td></tr>
+<tr><td>+ : V × V → V</td><td><code>V somma(V a, V b)</code></td><td>un'operazione interna: due vettori dello spazio, un
+vettore dello spazio</td></tr>
+<tr><td>· : K × V → V</td><td><code>V scala(Q c, V a)</code></td><td>un'operazione esterna: uno scalare e un vettore, un
+vettore</td></tr>
+</table>
+<p>Le firme ricalcano le frecce della matematica: chi legge <code>scala(Q c, V a)</code> ritrova K × V → V.</p>
+
+<h3>3.1 Perché l'opposto non è primitivo</h3>
+<p>La definizione chiede che ogni vettore abbia un opposto, e si potrebbe aggiungere un metodo <code>opposto(V)</code>
+da implementare in ogni dominio. Ma dagli assiomi segue che l'opposto di v è (−1)·v: lo si calcola con
+<code>scala</code>. Diventa quindi un'operazione <b>derivata</b>, scritta una volta nell'interfaccia:</p>
+<pre>default V opposto(V a) { return scala(Q.MENOUNO, a); }</pre>
+<p>Il criterio generale: è primitivo ciò che non si può ricavare dal resto; tutto ciò che si ricava si scrive una volta
+sola, come metodo <code>default</code>. Così ogni dominio deve fornire il minimo indispensabile, e la differenza tra
+definizione e teorema diventa visibile nel codice. La verifica che (−1)·v sia davvero l'opposto resta un assioma
+controllato da <code>Assiomi</code>: <code>R2Truccato</code> lo viola.</p>
+
+<h3>3.2 La combinazione lineare: la prima operazione derivata importante</h3>
+<p>La nozione centrale dell'algebra lineare, la
+<a href="https://it.wikipedia.org/wiki/Combinazione_lineare">combinazione lineare</a> c₁v₁ + … + cₖvₖ, non richiede
+nulla di nuovo: è zero, somma e scala ripetuti.</p>
+<pre>default V combina(List&lt;Q&gt; coefficienti, List&lt;V&gt; vettori) {
+    V r = zero();
+    for (int i = 0; i &lt; vettori.size(); i++) r = somma(r, scala(coefficienti.get(i), vettori.get(i)));
+    return r;
+}</pre>
+<div class="note"><span class="t">List&lt;Q&gt;, List&lt;V&gt;</span>
+Liste tipizzate: <code>List&lt;Q&gt;</code> è una lista di razionali (i coefficienti), <code>List&lt;V&gt;</code> una
+lista di vettori del dominio. Il compilatore controlla che i coefficienti siano scalari e i vettori dello spazio
+giusto.</div>
+<p>Che <code>combina</code> funzioni per tutti i domini senza essere riscritta è la versione operazionale di un fatto
+matematico: basta conoscere somma e prodotto per scalare per sapere che cosa è una combinazione lineare.</p>
+
+<h3>3.3 L'uguaglianza</h3>
+<p>Gli assiomi sono uguaglianze tra vettori, quindi serve sapere quando due vettori sono uguali. Non c'è un metodo
+apposito nell'interfaccia: si usa l'<code>equals</code> dei valori. I vettori sono <code>record</code>, che
+confrontano i campi uno per uno, e i razionali <code>Q</code> sono sempre ridotti ai minimi termini, quindi 2/4 e 1/2
+hanno la stessa rappresentazione. Due vettori sono uguali se e solo se hanno le stesse componenti.</p>
+
+<h2>4. Terza decisione: il campo degli scalari</h2>
+<p>La definizione parla di un campo K qualsiasi. Si poteva rendere generico anche il campo
+(<code>Dominio&lt;K, V&gt;</code>), ma tutti gli spazi del progetto usano lo stesso campo, e la generalità avrebbe
+appesantito ogni firma. Si è fissato K = <code>Q</code>, i razionali esatti, perché le domande dei servizi («sono
+dipendenti?», «è nullo?») chiedono risposte esatte, che i <code>double</code> non garantiscono.</p>
+<div class="note"><span class="t">Dominio&lt;K, V&gt;</span>
+Un'interfaccia con due parametri di tipo: il tipo degli scalari e quello dei vettori. Sarebbe necessaria per
+lavorare, ad esempio, con i numeri complessi come scalari; per ora non serve.</div>
+
+<h2>5. Quarta decisione: rendere lo spazio calcolabile</h2>
+<p>Le tre operazioni bastano a <b>definire</b> uno spazio vettoriale, non a <b>calcolare</b>: per decidere se dei vettori
+sono dipendenti bisogna risolvere un sistema, e un sistema si risolve sui numeri. Per questo l'interfaccia aggiunge tre
+operazioni che nella definizione matematica non ci sono:</p>
+<table>
+<tr><th>Metodo</th><th>Significato</th></tr>
+<tr><td><code>int dimensione()</code></td><td>quanti numeri servono per descrivere un vettore</td></tr>
+<tr><td><code>List&lt;Q&gt; coordinate(V v)</code></td><td>le coordinate di v nella base canonica del dominio</td></tr>
+<tr><td><code>V daCoordinate(List&lt;Q&gt; c)</code></td><td>il vettore che ha quelle coordinate</td></tr>
+</table>
+<p>È una scelta con una conseguenza da dichiarare: <code>Dominio</code> non modella un generico spazio vettoriale ma uno
+spazio <b>di dimensione finita, con una base scelta</b>. La giustificazione è un teorema: ogni spazio vettoriale di
+dimensione n su Q è isomorfo a Qⁿ, e le coordinate sono l'isomorfismo. In termini di software, le coordinate sono la
+<b>serializzazione</b> del vettore in n numeri, e <code>daCoordinate</code> la deserializzazione.</p>
+<p>Perché lo scambio sia lecito, le coordinate devono rispettare la struttura: <code>coordinate(u + v)</code> deve
+essere la somma delle coordinate, e <code>daCoordinate</code> deve invertire <code>coordinate</code>. Sono tre delle
+undici proprietà verificate da <code>Assiomi</code>, e sono quelle che autorizzano <code>Vspace</code>, nello sprint 1,
+a lavorare con Gauss sulle coordinate invece che sui vettori.</p>
+
+<h2>6. Quinta decisione: gli assiomi come proprietà da verificare</h2>
+<p>Il sistema dei tipi di Java controlla le <b>firme</b>: che <code>somma</code> riceva due <code>V</code> e restituisca
+un <code>V</code>. Non può controllare le <b>leggi</b>: che la somma sia commutativa, che il prodotto per scalare sia
+distributivo. Il contratto di <code>Dominio</code> è quindi fatto di due parti:</p>
+<ul>
+<li>la <b>firma</b>, espressa dall'interfaccia e controllata dal compilatore;</li>
+<li>le <b>leggi</b>, espresse da <code>Assiomi.verifica</code> e controllate durante l'esecuzione, su vettori e scalari
+casuali.</li>
+</ul>
+<p><code>R2Truccato</code> rispetta la firma ma non le leggi: il compilatore lo accetta, la verifica lo respinge. È
+l'idea della <a href="https://it.wikipedia.org/wiki/Design_by_contract">programmazione per contratto</a>, con le
+proprietà verificate da test invece che da asserzioni nel codice.</p>
+
+<h2>7. Il nome <code>scala</code>: prodotto per scalare, non prodotto scalare</h2>
+<p>In italiano due operazioni diverse hanno nomi quasi uguali, e confonderle è un errore frequente:</p>
+<table>
+<tr><th></th><th>Prodotto per uno scalare</th><th>Prodotto scalare</th></tr>
+<tr><td>firma</td><td>K × V → V</td><td>V × V → K</td></tr>
+<tr><td>riceve</td><td>un numero e un vettore</td><td>due vettori</td></tr>
+<tr><td>restituisce</td><td>un vettore</td><td>un numero</td></tr>
+<tr><td>esempio</td><td>3 · (1, 2) = (3, 6)</td><td>⟨(1, 2), (3, 4)⟩ = 1·3 + 2·4 = 11</td></tr>
+<tr><td>dove sta</td><td>in ogni spazio vettoriale: <code>Dominio.scala</code></td><td>solo negli spazi euclidei: il
+servizio <code>euclid</code> dello sprint 2</td></tr>
+</table>
+<p>Il nome <code>scala</code>, dal verbo «scalare» nel senso di «cambiare di scala», evita l'ambiguità:
+<code>scala(c, v)</code> allunga, accorcia o inverte v di un fattore c. Il nome <code>prodottoScalare</code> resta libero
+per l'operazione dello sprint 2, che restituisce un numero e non fa parte della struttura di spazio vettoriale.</p>
+<div class="fis"><span class="t">In fisica</span>
+Raddoppiare una velocità è un prodotto per scalare: 2·v è ancora una velocità, con la stessa direzione e modulo
+doppio. Il lavoro W = F·d è un prodotto scalare: da due vettori, una forza e uno spostamento, si ottiene un numero, in
+joule. Il primo esiste in ogni spazio vettoriale; il secondo richiede una struttura in più, che dice come misurare
+lunghezze e angoli.</div>
+
+<h2>8. Il risultato</h2>
+<pre>public interface Dominio&lt;V&gt; {
+    String nome();
+    int dimensione();                      //5. calcolabilita'
+
+    V zero();                              //3. struttura: 0
+    V somma(V a, V b);                     //3. struttura: +
+    V scala(Q c, V a);                     //3. struttura: prodotto per scalare
+
+    List&lt;Q&gt; coordinate(V v);              //5. rappresentazione
+    V daCoordinate(List&lt;Q&gt; c);
+
+    default V opposto(V a)               { ... }   //3.1 derivata: (-1) a
+    default V differenza(V a, V b)       { ... }
+    default V combina(List&lt;Q&gt; c, List&lt;V&gt; v) { ... } //3.2 derivata: la combinazione lineare
+    default List&lt;V&gt; baseCanonica()      { ... }
+    default V casuale(Random r)          { ... }   //6. per verificare le leggi
+}</pre>
+<table>
+<tr><th>Decisione</th><th>Da dove viene</th><th>Che cosa ha prodotto</th></tr>
+<tr><td>separare struttura e oggetti</td><td>la definizione: V da una parte, le operazioni dall'altra</td><td>
+<code>Dominio&lt;V&gt;</code> separato dai record dei vettori</td></tr>
+<tr><td>operazioni primitive</td><td>gli ingredienti della definizione</td><td><code>zero</code>, <code>somma</code>,
+<code>scala</code></td></tr>
+<tr><td>operazioni derivate</td><td>i teoremi: (−1)v è l'opposto; la combinazione è fatta di somme e prodotti</td>
+<td><code>opposto</code>, <code>differenza</code>, <code>combina</code> come <code>default</code></td></tr>
+<tr><td>campo degli scalari</td><td>l'esigenza di risposte esatte</td><td><code>Q</code></td></tr>
+<tr><td>calcolabilità</td><td>l'isomorfismo con Qⁿ</td><td><code>dimensione</code>, <code>coordinate</code>,
+<code>daCoordinate</code></td></tr>
+<tr><td>leggi</td><td>gli assiomi, che i tipi non esprimono</td><td><code>Assiomi.verifica</code></td></tr>
+</table>
+
+<h2>Riferimenti</h2>
+<ul>
+<li><a href="https://it.wikipedia.org/wiki/Spazio_vettoriale">Spazio vettoriale</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Combinazione_lineare">Combinazione lineare</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Prodotto_scalare">Prodotto scalare</a> (Wikipedia)</li>
+<li><a href="https://it.wikipedia.org/wiki/Design_by_contract">Design by contract</a> (Wikipedia)</li>
+<li><a href="https://docs.oracle.com/javase/tutorial/java/generics/index.html">Generics</a> (Java tutorial)</li>
+<li><a href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Comparator.html">Comparator</a> (Java 17)</li>
+</ul>
+
+</body>
+</html>

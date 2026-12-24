@@ -5,6 +5,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import unibo.basicomm23.utils.CommUtils;
+
 /**
  * Le nozioni di base di uno spazio vettoriale, rese CALCOLABILI per un dominio qualsiasi.
  *
@@ -32,6 +34,7 @@ public class Vspace<V> {
 
     /** se i vettori sono dipendenti, una relazione non banale che lo dimostra; vuoto se indipendenti */
     public Optional<List<Q>> relazione(List<V> vs) {
+    	CommUtils.outcyan("Vspace | relazione  vs=" + vs);
         Gauss.Ridotta g = Gauss.riduci(colonne(vs, null));
         int k = vs.size();
         for (int j = 0; j < k; j++) {
@@ -40,12 +43,17 @@ public class Vspace<V> {
             List<Q> c = new ArrayList<>(Collections.nCopies(k, Q.ZERO));
             c.set(j, Q.UNO);
             for (int i = 0; i < g.rango(); i++) c.set(g.pivot().get(i), g.r()[i][j].opposto());
+            CommUtils.outcyan("Vspace | relazione  return " + Optional.of(c));
             return Optional.of(c);
         }
+        CommUtils.outcyan("Vspace | relazione  return " + Optional.empty());
         return Optional.empty();
     }
 
-    public boolean dipendenti(List<V> vs) { return relazione(vs).isPresent(); }
+    public boolean dipendenti(List<V> vs) { 
+    	CommUtils.outmagenta(  "Vspace | dipendenti ? " + vs);
+    	return relazione(vs).isPresent(); 
+    }
 
     /** se v sta nello span dei vettori, i coefficienti di una combinazione che lo da'; vuoto altrimenti */
     public Optional<List<Q>> comeCombinazione(V v, List<V> vs) {

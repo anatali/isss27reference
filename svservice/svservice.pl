@@ -47,7 +47,3 @@ msgdoc( roperazioni, 'ok(operazioni(dominio(NOME,FUNTORE,DIM),LISTA)) | errore(M
 context(ctxsvservice, "localhost",  "TCP", "8130").
  qactor( vspacer2, ctxsvservice, "it.unibo.vspacer2.Vspacer2").
  static(vspacer2).
-  qactor( vspacemat2, ctxsvservice, "it.unibo.vspacemat2.Vspacemat2").
- static(vspacemat2).
-  qactor( vspacepoli3, ctxsvservice, "it.unibo.vspacepoli3.Vspacepoli3").
- static(vspacepoli3).

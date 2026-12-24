@@ -1,0 +1,421 @@
+System svservice
+ModelFor Project: svservice
+/*
+ * svservice - sprint 1: il servizio vspace (spazio vettoriale)
+ *
+ * Un servizio per dominio: tre attori con lo stesso contratto e domini diversi
+ *   vspacer2     il piano                     vec([3,1])
+ *   vspacemat2   le matrici 2x2               mat([[1,2],[3,4]])
+ *   vspacepoli3  i polinomi di grado <= 3     poli([1,0,2])          (coefficienti dal termine noto)
+ * Razionali esatti: 3  -2  q(1,3)  q(-5,2). Liste: [vec([1,0]),vec([1,1])]  [2,q(1,3)].
+ *
+ * La logica e' nel dominio (svdomain.Vspace, eliminazione di Gauss sui razionali) e nella
+ * classe svservice.ServizioVspace, che riceve il contenuto della richiesta e restituisce il
+ * contenuto della risposta. Gli attori fanno solo da interfaccia: una richiesta, uno stato,
+ * una risposta  risposta(ok(R))  oppure  risposta(errore('motivo')).
+ * Ogni attore pubblica con updateResource l'ultima richiesta servita: ultima(OP,RISPOSTA).
+ *
+ * Esempio (attore vspacer2): la base non ortogonale del documento sullo spazio duale
+ *   msg(coordinate,request,cliente,vspacer2,coordinate(vec([3,1]),[vec([1,0]),vec([1,1])]),1)
+ *   msg(rcoordinate,reply,vspacer2,cliente,risposta(ok([2,1])),1)
+ *
+ * svservice - sprint 2a: il servizio normato normr2 (solo dominio R2), nello STESSO contesto
+ *   normr2 aggiunge la norma ||v|| (tipi uno | due | inf | quadro) e offre due gruppi di operazioni:
+ *   - le operazioni del servizio normato (norma, assiominorma, operazioni, distanza, palla,
+ *     parallelogramma), che gestisce lui: le ultime tre USANO vspacer2 (normr2 ne e' un cliente,
+ *     gli chiede somme e differenze con combina);
+ *   - le operazioni dello sprint 1 (combina, dipendenti, ...): normr2 le INOLTRA a vspacer2 con la
+ *     primitiva delegate e risponde vspacer2, direttamente al cliente.
+ *   Un cliente di normr2 ha quindi a disposizione tutto il contratto dello sprint 1 piu' la norma.
+ *   operazioni(X) e' l'unico id comune ai due contratti: normr2 la gestisce lui e restituisce il
+ *   contratto normato, che elenca anche le richieste inoltrate.
+ */
+ 
+Request combina    : combina(COEFF,VETTORI)   "combinazione lineare c1 v1 + ... + ck vk"
+Reply   rcombina   : risposta(R) for combina     "ok(V) | errore(M)"
+
+Request dipendenti : dipendenti(VETTORI)      "i vettori sono linearmente dipendenti?"
+Reply   rdipendenti: risposta(R) for dipendenti  
+		"ok(dipendenti(COEFF)) con c1 v1 + ... = 0, oppure ok(indipendenti) | errore(M)"
+
+Request appartiene : appartiene(V,VETTORI)    "V sta nello span dei vettori?"
+Reply   rappartiene: risposta(R) for appartiene  
+		"ok(si(COEFF)) con c1 v1 + ... = V, oppure ok(no) | errore(M)"
+
+Request base       : base(VETTORI)            "una base dello span, scelta tra i vettori dati"
+Reply   rbase      : risposta(R) for base        
+		"ok(base(VETTORI)) | errore(M)"
+
+Request dimensione : dimensione(VETTORI)      "dimensione dello span"
+Reply   rdimensione: risposta(R) for dimensione  
+		"ok(N) | errore(M)"
+
+Request coordinate : coordinate(V,BASE)       "coordinate di V nella base (anche di un sottospazio)"
+Reply   rcoordinate: risposta(R) for coordinate  
+		"ok(COEFF) | errore(M)"
+
+Request cambiobase : cambiobase(DA,A)         "matrice M (per righe) con coord_A(v) = M coord_DA(v)"
+Reply   rcambiobase: risposta(R) for cambiobase  
+		"ok(matrice(RIGHE)) | errore(M)"
+
+Request operazioni : operazioni(X)            "il contratto: dominio e operazioni offerte"
+Reply   roperazioni: risposta(R) for operazioni 
+		 "ok(operazioni(dominio(NOME,FUNTORE,DIM),LISTA)) | errore(M)"
+
+
+/* ---------------- sprint 2a: il contratto del servizio normato (normr2) ---------------- */
+Request norma           : norma(V,TIPO)               "la norma di V; TIPO = uno | due | inf | quadro"
+Reply   rnorma          : risposta(R) for norma           "ok(VALORE) | errore(M); VALORE razionale oppure radq(Q)"
+
+Request assiominorma    : assiominorma(TIPO)          "positivita, omogeneita, disuguaglianza triangolare, su vettori casuali"
+Reply   rassiominorma   : risposta(R) for assiominorma    "ok(assiomi(TIPO,[vale(A) | violato(A,'controesempio'), ...])) | errore(M)"
+
+Request distanza        : distanza(U,V,TIPO)          "||U - V||  (usa vspacer2: U - V)"
+Reply   rdistanza       : risposta(R) for distanza        "ok(VALORE) | errore(M)"
+
+Request palla           : palla(C,R,V,TIPO)           "V sta nella palla chiusa di centro C e raggio R?  (usa vspacer2: V - C)"
+Reply   rpalla          : risposta(R) for palla           "ok(dentro(D)) | ok(bordo(D)) | ok(fuori(D)) | errore(M); D = ||V - C||"
+
+Request parallelogramma : parallelogramma(U,V,TIPO)   "vale ||U+V||^2 + ||U-V||^2 = 2||U||^2 + 2||V||^2 ?  (usa vspacer2: U + V, U - V)"
+Reply   rparallelogramma: risposta(R) for parallelogramma "ok(vale(L)) | ok(nonvale(L,R)) | errore(M)"
+/* operazioni(X) inviata a normr2 restituisce
+ *   ok(operazioni(dominio(r2,vec,2),norme([...]),locali([...]),convspace([...]),inoltrate([combina(vspacer2),...]))) */
+
+Context ctxsvservice ip [ host="localhost" port=8130 ]
+
+/* =========================================================================
+ * vspacer2 - vspace sul dominio R2, il piano: vec([x,y])
+ * ========================================================================= */
+QActor vspacer2 context ctxsvservice {
+	[# val S = svservice.ServizioVspace.perR2() #]
+	State s0 initial{
+		[# CommUtils.outblue("$name | vspace sul dominio " + S.nome() + ": " + S.operazioni()) #]
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State attesa{
+	}
+	Transition t0
+		whenRequest combina    -> eseguiCombina
+		whenRequest dipendenti -> eseguiDipendenti
+		whenRequest appartiene -> eseguiAppartiene
+		whenRequest base       -> eseguiBase
+		whenRequest dimensione -> eseguiDimensione
+		whenRequest coordinate -> eseguiCoordinate
+		whenRequest cambiobase -> eseguiCambiobase
+		whenRequest operazioni -> eseguiOperazioni
+
+	State eseguiCombina{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo combina with rcombina : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDipendenti{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dipendenti with rdipendenti : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiAppartiene{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo appartiene with rappartiene : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiBase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo base with rbase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiDimensione{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo dimensione with rdimensione : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCoordinate{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo coordinate with rcoordinate : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiCambiobase{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo cambiobase with rcambiobase : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiOperazioni{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo operazioni with roperazioni : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+} 
+
+/* =========================================================================
+ * normr2 - sprint 2a: il servizio normato sul dominio R2
+ *   gestisce il contratto normato; usa vspacer2 per le operazioni vettoriali;
+ *   inoltra a vspacer2 (delegate) le richieste del contratto dello sprint 1
+ * ========================================================================= */
+QActor normr2 context ctxsvservice {
+	[# val S  = svservice.ServizioNorma.perR2()
+	   var C  = S.inizia("nessuna(x)")       //il calcolo in corso che usa vspacer2
+	   var Op = ""                           //la richiesta a cui rispondere alla fine
+	#]
+	State s0 initial{
+		/* il contratto dello sprint 1: risponde vspacer2, direttamente al cliente */
+		delegate combina    to vspacer2
+		delegate dipendenti to vspacer2
+		delegate appartiene to vspacer2
+		delegate base       to vspacer2
+		delegate dimensione to vspacer2
+		delegate coordinate to vspacer2
+		delegate cambiobase to vspacer2
+		[# CommUtils.outblue("$name | servizio normato su R2: " + S.operazioni(delegatedMessages())) #]
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State attesa{
+	}
+	Transition t0
+		whenRequest norma           -> eseguiNorma
+		whenRequest assiominorma    -> eseguiAssiomi
+		whenRequest operazioni      -> eseguiOperazioni
+		whenRequest distanza        -> iniziaConVspace
+		whenRequest palla           -> iniziaConVspace
+		whenRequest parallelogramma -> iniziaConVspace
+
+	/* ================ operazioni locali: la norma, solo normr2 ================ */
+
+	State eseguiNorma{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo norma with rnorma : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiAssiomi{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo assiominorma with rassiominorma : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	/* il contratto normato, con l'elenco delle richieste inoltrate (le deleghe correnti dell'attore) */
+	State eseguiOperazioni{
+		[# val R = S.esegui(currentMsg.msgContent(), delegatedMessages()) #]
+		replyTo operazioni with roperazioni : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	/* ================ operazioni che usano vspacer2: normr2 e' un suo cliente ================ */
+
+	/* il calcolo stabilisce quali combinazioni chiedere a vspacer2 (una o due) */
+	State iniziaConVspace{
+		[# Op = currentMsg.msgId()
+		   C  = S.inizia(currentMsg.msgContent())
+		#]
+	}
+	Goto chiediVspace if [# C.inCorso() #] else rispondi
+
+	/* la parte vettoriale: somma o differenza, calcolata da vspacer2 */
+	State chiediVspace{
+		[# val Cf = C.coeff()
+		   val Vs = C.vettori()
+		#]
+		request vspacer2 -m combina : combina($Cf,$Vs)
+	}
+	Transition t0
+		whenReply rcombina -> ricevuta
+
+	State ricevuta{
+		[# C.ricevi(currentMsg.msgContent()) #]
+	}
+	Goto chiediVspace if [# C.inCorso() #] else rispondi
+
+	/* la parte metrica: norme dei vettori ricevuti e confronti, calcolati da normr2 */
+	State rispondi{
+		[# val R = C.risultato() #]
+		if [# Op == "distanza" #]        { replyTo distanza with rdistanza : risposta($R) }
+		if [# Op == "palla" #]           { replyTo palla with rpalla : risposta($R) }
+		if [# Op == "parallelogramma" #] { replyTo parallelogramma with rparallelogramma : risposta($R) }
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+}
+
+/* =========================================================================
+ * vspacemat2 - vspace sul dominio Mat2, le matrici 2x2: mat([[a,b],[c,d]])
+ * ========================================================================= */
+//QActor vspacemat2 context ctxsvservice {
+//	[# val S = svservice.ServizioVspace.perMat2() #]
+//	State s0 initial{
+//		[# CommUtils.outblue("$name | vspace sul dominio " + S.nome() + ": " + S.operazioni()) #]
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+// 
+//	State attesa{
+//	}
+//	Transition t0
+//		whenRequest combina    -> eseguiCombina
+//		whenRequest dipendenti -> eseguiDipendenti
+//		whenRequest appartiene -> eseguiAppartiene
+//		whenRequest base       -> eseguiBase
+//		whenRequest dimensione -> eseguiDimensione
+//		whenRequest coordinate -> eseguiCoordinate
+//		whenRequest cambiobase -> eseguiCambiobase
+//		whenRequest operazioni -> eseguiOperazioni
+//
+//	State eseguiCombina{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo combina with rcombina : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiDipendenti{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo dipendenti with rdipendenti : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiAppartiene{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo appartiene with rappartiene : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiBase{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo base with rbase : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiDimensione{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo dimensione with rdimensione : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiCoordinate{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo coordinate with rcoordinate : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiCambiobase{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo cambiobase with rcambiobase : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiOperazioni{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo operazioni with roperazioni : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//}
+
+/* =========================================================================
+ * vspacepoli3 - vspace sul dominio Poli3, i polinomi di grado <= 3: poli([c0,c1,c2,c3])
+ * ========================================================================= */
+//QActor vspacepoli3 context ctxsvservice {
+//	[# val S = svservice.ServizioVspace.perPoli(3) #]
+//	State s0 initial{
+//		[# CommUtils.outblue("$name | vspace sul dominio " + S.nome() + ": " + S.operazioni()) #]
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State attesa{
+//	}
+//	Transition t0
+//		whenRequest combina    -> eseguiCombina
+//		whenRequest dipendenti -> eseguiDipendenti
+//		whenRequest appartiene -> eseguiAppartiene
+//		whenRequest base       -> eseguiBase
+//		whenRequest dimensione -> eseguiDimensione
+//		whenRequest coordinate -> eseguiCoordinate
+//		whenRequest cambiobase -> eseguiCambiobase
+//		whenRequest operazioni -> eseguiOperazioni
+//
+//	State eseguiCombina{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo combina with rcombina : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiDipendenti{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo dipendenti with rdipendenti : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiAppartiene{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo appartiene with rappartiene : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiBase{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo base with rbase : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiDimensione{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo dimensione with rdimensione : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiCoordinate{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo coordinate with rcoordinate : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiCambiobase{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo cambiobase with rcambiobase : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//	State eseguiOperazioni{
+//		[# val R = S.esegui(currentMsg.msgContent()) #]
+//		replyTo operazioni with roperazioni : risposta($R)
+//		updateResource [# S.ultima() #]
+//	}
+//	Goto attesa
+//
+//}

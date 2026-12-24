@@ -134,7 +134,7 @@ tasks.withType(Copy).configureEach {
 
 application {
     //Define the main class for the application.
-    mainClassName    = 'it.unibo.ctxsvservice.MainCtxsvserviceKt'
+    mainClassName    = 'it.unibo.ctxsvnormato.MainCtxsvnormatoKt'
 }
  
 jar {
@@ -347,9 +347,9 @@ task dovesiamo {
 
 distributions {
     main {
-        distributionBaseName = 'svservice'
+        distributionBaseName = 'svservicenormato'
         contents { 
-             from './svservice.pl'
+             from './svservicenormato.pl'
              from './sysRules.pl'
         }
     }
@@ -359,6 +359,6 @@ task run0(type: JavaExec) {
     group = "Execution"
     description = "Run the main class with JavaExecTask"
     classpath = sourceSets.main.runtimeClasspath
-    main = 'it.unibo.ctxsvservice.MainCtxsvserviceKt'
+    main = 'it.unibo.ctxsvnormato.MainCtxsvnormatoKt'
 }
 

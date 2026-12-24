@@ -10,6 +10,7 @@ import svdomain.Poli;
 import svdomain.Q;
 import svdomain.R2;
 import svdomain.Vspace;
+import unibo.basicomm23.utils.CommUtils;
 
 /**
  * Il servizio vspace per UN dominio: riceve il contenuto di una richiesta qak (un termine
@@ -69,6 +70,7 @@ public class ServizioVspace<V> {
         try {
             Term t = Codifica.leggi(contenuto).getTerm();
             if (!(t instanceof Struct s)) throw new IllegalArgumentException("richiesta non riconosciuta: " + contenuto);
+            CommUtils.outmagenta("ServizioVspace | esegui " + contenuto + " su " + nome + " s=" + s);
             op = s.getName();
             risposta = "ok(" + calcola(s) + ")";
         } catch (Exception e) {
@@ -81,7 +83,8 @@ public class ServizioVspace<V> {
 
     private String calcola(Struct s) {
         String op = s.getName();
-        int ar = s.getArity();
+        int ar    = s.getArity();
+        CommUtils.outmagenta("ServizioVspace | calcola " + op + "/" + ar + " su " + nome + " s= " + s);
         switch (op + "/" + ar) {
             case "combina/2": {
                 List<Q> c = Codifica.razionali(s.getArg(0));
@@ -89,6 +92,7 @@ public class ServizioVspace<V> {
             }
             case "dipendenti/1": {
                 Optional<List<Q>> rel = vs.relazione(cod.vettori(s.getArg(0)));
+                CommUtils.outcyan("ServizioVspace | dipendenti  relazione=" + rel);
                 return rel.map(c -> "dipendenti(" + Codifica.termineRazionali(c) + ")").orElse("indipendenti");
             }
             case "appartiene/2": {

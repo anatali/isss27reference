@@ -1,0 +1,148 @@
+System svservicenormato
+ModelFor Project: svservice
+/*
+ * svservice - sprint 2a: il servizio normato su R2
+ *
+ * CHE COSA SI AGGIUNGE: la norma ||v||, cioe' una misura della "lunghezza" dei vettori,
+ * in quattro versioni (tipo):
+ *   uno     |x| + |y|            somma dei moduli
+ *   due     radq(x^2 + y^2)      euclidea (il risultato e' esatto: un razionale oppure radq(Q))
+ *   inf     max(|x|, |y|)        del massimo
+ *   quadro  x^2 + y^2            NON e' una norma: assiominorma lo smaschera
+ *
+ * CHI LO FA:
+ *   normr2 (contesto ctxsvnormato, porta 8131)  calcola le norme e tutto cio' che usa solo le norme
+ *   vspacer2 (contesto ctxsvservice, 127.0.0.1:8130, modello svservice.qak)  fa le operazioni tra vettori:
+ *            normr2 gli chiede somme e differenze con la richiesta combina, come un qualunque cliente
+ * vspacer2 e' dichiarato ExternalQActor: in questo modello non e' implementato, e' un servizio
+ * esistente, in esecuzione in un altro contesto. I due servizi sono due deployment distinti.
+ *
+ * Operazioni di normr2:
+ *   locali    norma(V,TIPO)  assiominorma(TIPO)  operazioni(X)
+ *   usano vspacer2  distanza(U,V,TIPO)          ||U - V||                       una richiesta a vspacer2
+ *             palla(C,R,V,TIPO)           V nella palla di centro C, raggio R?   una richiesta
+ *             parallelogramma(U,V,TIPO)   ||U+V||^2 + ||U-V||^2 = 2||U||^2 + 2||V||^2 ?   due richieste
+ * Risposte: risposta(ok(R)) oppure risposta(errore('motivo')).
+ *
+ * Esempio:
+ *   msg(distanza,request,cliente,normr2,distanza(vec([4,6]),vec([1,2]),due),1)
+ *   normr2 -> vspacer2 : msg(combina,request,normr2,vspacer2,combina([1,-1],[vec([4,6]),vec([1,2])]),..)
+ *   vspacer2 -> normr2 : msg(rcombina,reply,vspacer2,normr2,risposta(ok(vec([3,4]))),..)
+ *   msg(rdistanza,reply,normr2,cliente,risposta(ok(5)),1)
+ */
+
+/* ---------------- il contratto del servizio normato ---------------- */
+Request norma           : norma(V,TIPO)               "la norma di V; TIPO = uno | due | inf | quadro"
+Reply   rnorma          : risposta(R) for norma           "ok(VALORE) | errore(M); VALORE razionale oppure radq(Q)"
+Request assiominorma    : assiominorma(TIPO)          "positivita, omogeneita, disuguaglianza triangolare, su vettori casuali"
+Reply   rassiominorma   : risposta(R) for assiominorma    "ok(assiomi(TIPO,[vale(A) | violato(A,'controesempio'), ...])) | errore(M)"
+Request distanza        : distanza(U,V,TIPO)          "||U - V||"
+Reply   rdistanza       : risposta(R) for distanza        "ok(VALORE) | errore(M)"
+Request palla           : palla(C,R,V,TIPO)           "V sta nella palla chiusa di centro C e raggio R?"
+Reply   rpalla          : risposta(R) for palla           "ok(dentro(D)) | ok(bordo(D)) | ok(fuori(D)) | errore(M); D = ||V - C||"
+Request parallelogramma : parallelogramma(U,V,TIPO)   "vale ||U+V||^2 + ||U-V||^2 = 2||U||^2 + 2||V||^2 ?"
+Reply   rparallelogramma: risposta(R) for parallelogramma "ok(vale(L)) | ok(nonvale(L,R)) | errore(M)"
+Request operazioni      : operazioni(X)               "il contratto: dominio, norme, operazioni locali e che usano vspacer2"
+Reply   roperazioni     : risposta(R) for operazioni      "ok(operazioni(...))"
+
+/* ---------------- la parte del contratto di vspace che normr2 usa ---------------- */
+Request combina         : combina(COEFF,VETTORI)      "combinazione lineare (servizio vspace, svservice.qak)"
+Reply   rcombina        : risposta(R) for combina         "ok(V) | errore(M)"
+
+/* ctxsvservice e' il contesto di un ALTRO sistema (svservice.qak), in esecuzione in un altro processo.
+ * NB: va dichiarato con un host diverso da "localhost" (qui 127.0.0.1, la stessa macchina):
+ * il runtime qak non crea il collegamento (proxy) verso un contesto remoto dichiarato "localhost"
+ * (sysUtil.createTheContext), e i messaggi per vspacer2 andrebbero persi. */
+Context ctxsvservice ip [ host="127.0.0.1" port=8130 ]
+Context ctxsvnormato ip [ host="localhost" port=8131 ]
+
+ExternalQActor vspacer2 context ctxsvservice
+
+/* =========================================================================
+ * normr2 - il servizio normato sul dominio R2
+ * ========================================================================= */
+QActor normr2 context ctxsvnormato {
+	[# val S  = svservice.ServizioNorma.perR2()
+	   var C  = S.inizia("nessuna(x)")       //il calcolo in corso che usa vspacer2
+	   var Op = ""                           //la richiesta a cui rispondere alla fine
+	#]
+	State s0 initial{
+		[# CommUtils.outblue("$name | servizio normato su R2: " + S.operazioni()) #]
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State attesa{
+	}
+	Transition t0
+		whenRequest norma           -> eseguiNorma
+		whenRequest assiominorma    -> eseguiAssiomi
+		whenRequest operazioni      -> eseguiOperazioni
+		whenRequest distanza        -> iniziaConVspace
+		whenRequest palla           -> iniziaConVspace
+		whenRequest parallelogramma -> iniziaConVspace
+
+	/* ======================= operazioni locali: solo normr2 ======================= */
+
+	State eseguiNorma{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo norma with rnorma : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiAssiomi{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo assiominorma with rassiominorma : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	State eseguiOperazioni{
+		[# val R = S.esegui(currentMsg.msgContent()) #]
+		replyTo operazioni with roperazioni : risposta($R)
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+
+	/* =============== operazioni che usano vspacer2: normr2 + vspacer2 =============== */
+
+	/* il calcolo stabilisce quali combinazioni chiedere a vspacer2 (una o due) */
+	State iniziaConVspace{
+		[# Op = currentMsg.msgId()
+		   C  = S.inizia(currentMsg.msgContent())
+		#]
+	}
+	Goto chiediVspace if [# C.inCorso() #] else rispondi
+
+	/* la parte vettoriale la fa vspacer2: normr2 e' un suo cliente */
+	State chiediVspace{
+		[# val Cf = C.coeff()
+		   val Vs = C.vettori()
+		#]
+		request vspacer2 -m combina : combina($Cf,$Vs)
+	}
+	Transition t0
+		whenTime 3000      -> vspaceAssente
+		whenReply rcombina -> ricevuta
+
+	State ricevuta{
+		[# C.ricevi(currentMsg.msgContent()) #]
+	}
+	Goto chiediVspace if [# C.inCorso() #] else rispondi
+
+	State vspaceAssente{
+		[# C.assente() #]
+	}
+	Goto rispondi
+
+	/* la parte metrica la fa normr2: norme dei vettori ricevuti e confronti */
+	State rispondi{
+		[# val R = C.risultato() #]
+		if [# Op == "distanza" #]        { replyTo distanza with rdistanza : risposta($R) }
+		if [# Op == "palla" #]           { replyTo palla with rpalla : risposta($R) }
+		if [# Op == "parallelogramma" #] { replyTo parallelogramma with rparallelogramma : risposta($R) }
+		updateResource [# S.ultima() #]
+	}
+	Goto attesa
+}

@@ -6,27 +6,41 @@
 <!-- Title: vspacer2 Pages: 1 -->
 <svg width="1372pt" height="638pt"
  viewBox="0.00 0.00 1372.10 638.32" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<metadata id="qak-source"><qak:source xmlns:qak="urn:unibo:qak:source" version="1" model="svservice.qak" sha256="c70e9cab0e0b5645fdf12ef74bc5fc80fa030ae3cfd1e4d44aff8afe8b625f7e" scope="actor" actor="vspacer2" context="ctxsvservice"><![CDATA[/* Estratto da svservice.qak (sha256 c70e9cab0e0b...): attore vspacer2.
+<metadata id="qak-source"><qak:source xmlns:qak="urn:unibo:qak:source" version="1" model="svservice.qak" sha256="e2ec267dc8e546186d0940336206bfb376d17ff09ad62ac8153ebea55aeab897" scope="actor" actor="vspacer2" context="ctxsvservice"><![CDATA[/* Estratto da svservice.qak (sha256 e2ec267dc8e5...): attore vspacer2.
  * Intestazione del modello senza commenti; attore nel testo originale. */
 System svservice
 ModelFor Project: svservice
 
 Request combina    : combina(COEFF,VETTORI)   "combinazione lineare c1 v1 + ... + ck vk"
 Reply   rcombina   : risposta(R) for combina     "ok(V) | errore(M)"
+
 Request dipendenti : dipendenti(VETTORI)      "i vettori sono linearmente dipendenti?"
-Reply   rdipendenti: risposta(R) for dipendenti  "ok(dipendenti(COEFF)) con c1 v1 + ... = 0, oppure ok(indipendenti) | errore(M)"
+Reply   rdipendenti: risposta(R) for dipendenti
+		"ok(dipendenti(COEFF)) con c1 v1 + ... = 0, oppure ok(indipendenti) | errore(M)"
+
 Request appartiene : appartiene(V,VETTORI)    "V sta nello span dei vettori?"
-Reply   rappartiene: risposta(R) for appartiene  "ok(si(COEFF)) con c1 v1 + ... = V, oppure ok(no) | errore(M)"
+Reply   rappartiene: risposta(R) for appartiene
+		"ok(si(COEFF)) con c1 v1 + ... = V, oppure ok(no) | errore(M)"
+
 Request base       : base(VETTORI)            "una base dello span, scelta tra i vettori dati"
-Reply   rbase      : risposta(R) for base        "ok(base(VETTORI)) | errore(M)"
+Reply   rbase      : risposta(R) for base
+		"ok(base(VETTORI)) | errore(M)"
+
 Request dimensione : dimensione(VETTORI)      "dimensione dello span"
-Reply   rdimensione: risposta(R) for dimensione  "ok(N) | errore(M)"
+Reply   rdimensione: risposta(R) for dimensione
+		"ok(N) | errore(M)"
+
 Request coordinate : coordinate(V,BASE)       "coordinate di V nella base (anche di un sottospazio)"
-Reply   rcoordinate: risposta(R) for coordinate  "ok(COEFF) | errore(M)"
+Reply   rcoordinate: risposta(R) for coordinate
+		"ok(COEFF) | errore(M)"
+
 Request cambiobase : cambiobase(DA,A)         "matrice M (per righe) con coord_A(v) = M coord_DA(v)"
-Reply   rcambiobase: risposta(R) for cambiobase  "ok(matrice(RIGHE)) | errore(M)"
+Reply   rcambiobase: risposta(R) for cambiobase
+		"ok(matrice(RIGHE)) | errore(M)"
+
 Request operazioni : operazioni(X)            "il contratto: dominio e operazioni offerte"
-Reply   roperazioni: risposta(R) for operazioni  "ok(operazioni(dominio(NOME,FUNTORE,DIM),LISTA)) | errore(M)"
+Reply   roperazioni: risposta(R) for operazioni
+		 "ok(operazioni(dominio(NOME,FUNTORE,DIM),LISTA)) | errore(M)"
 
 Context ctxsvservice ip [ host="localhost" port=8130 ]
 

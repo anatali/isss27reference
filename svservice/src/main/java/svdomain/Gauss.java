@@ -3,6 +3,8 @@ package svdomain;
 import java.util.ArrayList;
 import java.util.List;
 
+import unibo.basicomm23.utils.CommUtils;
+
 /**
  * Eliminazione di Gauss-Jordan su matrici di razionali: l'UNICO algoritmo su cui poggiano
  * tutte le operazioni di Vspace (dipendenza, span, base, dimensione, coordinate, cambio di base).
@@ -22,6 +24,7 @@ public final class Gauss {
 
     /** riduce una COPIA di a (righe x colonne); a non viene modificata */
     public static Ridotta riduci(Q[][] a) {
+    	showMatrix("m iniziale",a);
         int m = a.length, n = m == 0 ? 0 : a[0].length;
         Q[][] r = new Q[m][];
         for (int i = 0; i < m; i++) r[i] = a[i].clone();
@@ -42,6 +45,22 @@ public final class Gauss {
             pivot.add(col);
             riga++;
         }
-        return new Ridotta(r, pivot);
-    }
+        Ridotta res = new Ridotta(r, pivot);
+        showMatrix("m ridotta",res.r());
+        return res;
+    }//riduci
+    
+    public static void showMatrix(String logo, Q[][] a) {
+    	CommUtils.outgreen("---- " + logo + " ----");
+		for (int i = 0; i < a.length; i++) {
+			StringBuilder sb = new StringBuilder();
+			for (int j = 0; j < a[i].length; j++) {
+				sb.append(a[i][j]).append("\t");
+			}
+			CommUtils.outgreen(sb.toString());
+		}
+		
+	}	
+
 }
+

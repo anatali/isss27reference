@@ -5,8 +5,10 @@ import alice.tuprolog.Term;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.StringJoiner;
 import java.util.stream.Collectors;
 import svdomain.Q;
+import unibo.basicomm23.utils.CommUtils;
 
 /**
  * Come i vettori di un dominio viaggiano nei messaggi qak: come termini Prolog.
@@ -63,9 +65,24 @@ public interface Codifica<V> {
     }
 
     static String termineRazionali(List<Q> qs) {
-        return qs.stream().map(Codifica::termine).collect(Collectors.joining(",", "[", "]"));
-    }
-
+    	CommUtils.outcyan("Codifica | termineRazionali  qs=" + qs);
+    	/*
+    	//map(Codifica::termine).collect(Collectors.joining(",", "[", "]");
+    	String ss = qs.stream().map(Codifica::termine).collect(Collectors.joining(",", "[", "]"));
+    	CommUtils.outcyan("Codifica | termineRazionali  ss=" + ss);
+    	//return qs.stream().map(Codifica::termine).collect(Collectors.joining(",", "[", "]"));
+        return ss;
+        */
+    	//Condice equivalente, ma piu' chiara:  
+        StringJoiner joiner = new StringJoiner(",", "[", "]");
+        for (Q q : qs) {
+            joiner.add(Codifica.termine(q));
+        }
+        String ss = joiner.toString();
+    	CommUtils.outcyan("Codifica | termineRazionali  ss=" + ss);
+        return ss;
+   }
+ 
     /** l'unico argomento di f(...), controllando il funtore */
     static Term argomento(Term t, String funtore) {
         Term x = t.getTerm();

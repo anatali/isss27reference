@@ -31,6 +31,7 @@ public class CallerVspace {
     public String chiedi(String attore, String contenuto) throws Exception {
         String id = contenuto.substring(0, contenuto.indexOf('(')).trim();
         IApplMessage req = CommUtils.buildRequest(NAME, id, contenuto, attore);
+        CommUtils.outcyan(NAME + " -> " + req);
         IApplMessage answer = conn.request(req);
         return answer.msgContent();
     }
@@ -71,8 +72,9 @@ public class CallerVspace {
     }
 
     public void vettoriDipendenti() throws Exception {
-		mostra("vspacer2", "dipendenti([vec([1,2]),vec([1,-1])])");  // ok(indipendenti)
-		mostra("vspacer2", "dipendenti([vec([1,2]),vec([2,4])])");   // ok(dipendenti([-2,1])
+		//mostra("vspacer2", "dipendenti([vec([1,2]),vec([1,-1])])");  // ok(indipendenti)
+		//mostra("vspacer2", "dipendenti([vec([1,2]),vec([2,4])])");   // ok(dipendenti([-2,1])
+		mostra("vspacer2", "dipendenti([vec([1,2]),vec([q(10,5),q(8,2)])])");   // ok(dipendenti([-2,1])
 	}
     
     public void close() throws Exception { conn.close(); }
