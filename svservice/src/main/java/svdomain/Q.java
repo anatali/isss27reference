@@ -13,7 +13,8 @@ import java.math.BigInteger;
  *
  * Perche' i razionali e non i double: negli spazi vettoriali di svservice le domande
  * "questi vettori sono dipendenti?" o "questo vettore e' nullo?" devono avere una
- * risposta esatta. Con i double 0.1 + 0.2 != 0.3 e un vettore "quasi nullo" non e'
+ * risposta esatta. 
+ * Con i double 0.1 + 0.2 != 0.3 e un vettore "quasi nullo" non e'
  * distinguibile da uno nullo. I razionali formano un campo (somma, prodotto, opposto,
  * inverso dei non nulli), che e' tutto cio' che serve agli scalari di uno spazio vettoriale.
  */

@@ -76,7 +76,7 @@ Reply   rdistanza       : risposta(R) for distanza        "ok(VALORE) | errore(M
 Request palla           : palla(C,R,V,TIPO)           "V sta nella palla chiusa di centro C e raggio R?  (usa vspacer2: V - C)"
 Reply   rpalla          : risposta(R) for palla           "ok(dentro(D)) | ok(bordo(D)) | ok(fuori(D)) | errore(M); D = ||V - C||"
 
-Request parallelogramma : parallelogramma(U,V,TIPO)   "vale ||U+V||^2 + ||U-V||^2 = 2||U||^2 + 2||V||^2 ?  (usa vspacer2: U + V, U - V)"
+cRequest parallelogramma : parallelogramma(U,V,TIPO)   "vale ||U+V||^2 + ||U-V||^2 = 2||U||^2 + 2||V||^2 ?  (usa vspacer2: U + V, U - V)"
 Reply   rparallelogramma: risposta(R) for parallelogramma "ok(vale(L)) | ok(nonvale(L,R)) | errore(M)"
 /* operazioni(X) inviata a normr2 restituisce
  *   ok(operazioni(dominio(r2,vec,2),norme([...]),locali([...]),convspace([...]),inoltrate([combina(vspacer2),...]))) */
