@@ -30,7 +30,7 @@ class Normr2 ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 		//val interruptedStateTransitions = mutableListOf<Transition>()
 		//IF actor.withobj !== null val actor.withobj.name� = actor.withobj.method�ENDIF
 		 val S  = svservice.ServizioNorma.perR2()
-			   var C  = S.inizia("nessuna(x)")       //il calcolo delegato in corso
+			   var C  = S.inizia("nessuna(x)")       //il calcolo in corso che usa vspacer2
 			   var Op = ""                           //la richiesta a cui rispondere alla fine
 		return { //this:ActionBasciFsm
 				state("s0") { //this:State
@@ -55,9 +55,9 @@ class Normr2 ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 					 transition(edgeName="t00",targetState="eseguiNorma",cond=whenRequest("norma"))
 					transition(edgeName="t01",targetState="eseguiAssiomi",cond=whenRequest("assiominorma"))
 					transition(edgeName="t02",targetState="eseguiOperazioni",cond=whenRequest("operazioni"))
-					transition(edgeName="t03",targetState="iniziaDelegata",cond=whenRequest("distanza"))
-					transition(edgeName="t04",targetState="iniziaDelegata",cond=whenRequest("palla"))
-					transition(edgeName="t05",targetState="iniziaDelegata",cond=whenRequest("parallelogramma"))
+					transition(edgeName="t03",targetState="iniziaConVspace",cond=whenRequest("distanza"))
+					transition(edgeName="t04",targetState="iniziaConVspace",cond=whenRequest("palla"))
+					transition(edgeName="t05",targetState="iniziaConVspace",cond=whenRequest("parallelogramma"))
 				}	 
 				state("eseguiNorma") { //this:State
 					action { //it:State
@@ -98,7 +98,7 @@ class Normr2 ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 					}	 	 
 					 transition( edgeName="goto",targetState="attesa", cond=doswitch() )
 				}	 
-				state("iniziaDelegata") { //this:State
+				state("iniziaConVspace") { //this:State
 					action { //it:State
 						 Op = currentMsg.msgId()
 								   C  = S.inizia(currentMsg.msgContent())

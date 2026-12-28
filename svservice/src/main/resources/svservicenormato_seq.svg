@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1061 2995" width="1061" height="2995" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="f1565c0" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1565c0"/></marker><marker id="o00838f" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#00838f" stroke-width="1.5"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="20" y="30" font-size="18" font-weight="bold" fill="#111">System svservicenormato — diagramma di sequenza</text>
+<rect x="262.0" y="42.0" width="255.7" height="80.0" rx="8" fill="#ffffff" stroke="#555" stroke-dasharray="6 4"/>
+<text x="270.0" y="56.0" font-size="10.5" text-anchor="start" font-weight="bold" fill="#333">Context ctxsvservice  127.0.0.1:8130</text>
+<rect x="557.7" y="42.0" width="255.7" height="80.0" rx="8" fill="#fbfbfb" stroke="#222"/>
+<text x="565.7" y="56.0" font-size="10.5" text-anchor="start" font-weight="bold" fill="#333">Context ctxsvnormato  localhost:8131</text>
+<line x1="145.0" y1="120.0" x2="145.0" y2="2805.0" stroke="#888" stroke-width="1" stroke-dasharray="5 4"/>
+<line x1="389.8" y1="112.0" x2="389.8" y2="2805.0" stroke="#888" stroke-width="1" stroke-dasharray="5 4"/>
+<line x1="685.5" y1="112.0" x2="685.5" y2="2805.0" stroke="#888" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="680.5" y="146.0" width="10" height="57.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="241.0" width="10" height="91.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="370.0" width="10" height="91.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="499.0" width="10" height="91.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="628.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="827.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="958.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="1089.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="1220.0" width="10" height="272.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="1530.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="1661.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="1792.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="1923.0" width="10" height="272.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="2233.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="2364.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="2495.0" width="10" height="93.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<rect x="680.5" y="2626.0" width="10" height="175.0" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1"/>
+<line x1="145.0" y1="230.0" x2="685.5" y2="230.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="680.5" y1="285.0" x2="145.0" y2="285.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="145.0" y1="359.0" x2="685.5" y2="359.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="680.5" y1="414.0" x2="145.0" y2="414.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="145.0" y1="488.0" x2="685.5" y2="488.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="680.5" y1="543.0" x2="145.0" y2="543.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="145.0" y1="617.0" x2="685.5" y2="617.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="680.5" y1="714.0" x2="389.8" y2="714.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="145.0" y1="748.0" x2="685.5" y2="748.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="145.0" y1="782.0" x2="685.5" y2="782.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="816.0" x2="685.5" y2="816.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="913.0" x2="389.8" y2="913.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="947.0" x2="685.5" y2="947.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1044.0" x2="389.8" y2="1044.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="1078.0" x2="685.5" y2="1078.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1175.0" x2="389.8" y2="1175.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="1209.0" x2="685.5" y2="1209.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1306.0" x2="145.0" y2="1306.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1485.0" x2="389.8" y2="1485.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="1519.0" x2="685.5" y2="1519.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1616.0" x2="389.8" y2="1616.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="1650.0" x2="685.5" y2="1650.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1747.0" x2="389.8" y2="1747.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="1781.0" x2="685.5" y2="1781.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="1878.0" x2="389.8" y2="1878.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="1912.0" x2="685.5" y2="1912.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="2030.0" x2="145.0" y2="2030.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="2188.0" x2="389.8" y2="2188.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="2222.0" x2="685.5" y2="2222.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="2319.0" x2="389.8" y2="2319.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="2353.0" x2="685.5" y2="2353.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="2450.0" x2="389.8" y2="2450.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="2484.0" x2="685.5" y2="2484.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="2581.0" x2="389.8" y2="2581.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<line x1="389.8" y1="2615.0" x2="685.5" y2="2615.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<line x1="680.5" y1="2754.0" x2="145.0" y2="2754.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<circle cx="145.0" cy="74.0" r="6" fill="#fff" stroke="#333" stroke-width="1.3"/>
+<path d="M145.0,80.0 v14 M136.0,85.0 h18 M145.0,94.0 l-8,10 M145.0,94.0 l8,10" stroke="#333" stroke-width="1.3" fill="none"/>
+<text x="145.0" y="116.0" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#333">«esterno» client</text>
+<rect x="282.0" y="64.0" width="215.7" height="48" rx="8" fill="#eeeeee" stroke="#555555" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="389.8" y="81.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#555">«ExternalQActor»</text>
+<text x="389.8" y="100.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#111">vspacer2</text>
+<rect x="577.7" y="64.0" width="215.7" height="48" rx="8" fill="#e3f0fc" stroke="#1f3b5c" stroke-width="1.5"/>
+<text x="685.5" y="81.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#555">«QActor»</text>
+<text x="685.5" y="100.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#111">normr2</text>
+<rect x="694.5" y="147.0" width="24.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="706.8" y="158.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">s0</text>
+<path d="M694.5,167.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="176.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="187.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="198.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<rect x="352.5" y="213.0" width="125.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="415.3" y="224.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">norma : norma(V,TIPO)</text>
+<rect x="694.5" y="242.0" width="72.5" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="730.8" y="253.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">eseguiNorma</text>
+<rect x="350.0" y="268.0" width="125.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="412.8" y="279.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rnorma : risposta($R)</text>
+<path d="M694.5,296.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="305.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="316.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="327.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<rect x="318.9" y="342.0" width="192.8" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="415.3" y="353.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">assiominorma : assiominorma(TIPO)</text>
+<rect x="694.5" y="371.0" width="83.2" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="736.1" y="382.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">eseguiAssiomi</text>
+<rect x="330.4" y="397.0" width="164.8" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="412.8" y="408.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rassiominorma : risposta($R)</text>
+<path d="M694.5,425.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="434.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="445.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="456.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<rect x="338.5" y="471.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="415.3" y="482.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">operazioni : operazioni(X)</text>
+<rect x="694.5" y="500.0" width="99.1" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="744.1" y="511.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">eseguiOperazioni</text>
+<rect x="336.0" y="526.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="412.8" y="537.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">roperazioni : risposta($R)</text>
+<path d="M694.5,554.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="563.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="574.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="585.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<rect x="330.1" y="600.0" width="170.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="415.3" y="611.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">distanza : distanza(U,V,TIPO)</text>
+<rect x="694.5" y="629.0" width="93.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="741.4" y="640.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">iniziaConVspace</text>
+<path d="M694.5,649.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="660.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="671.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="682.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="697.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="708.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="341.3" y="731.0" width="148.0" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="415.3" y="742.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">palla : palla(C,R,V,TIPO)</text>
+<rect x="290.9" y="765.0" width="248.8" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="415.3" y="776.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">parallelogramma : parallelogramma(U,V,TIPO)</text>
+<rect x="438.5" y="799.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="810.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="828.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="839.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,848.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="859.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="870.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="881.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="896.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="907.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="930.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="941.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="959.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="970.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,979.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="990.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="1001.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="1012.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="1027.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="1038.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="1061.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="1072.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="1090.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1101.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,1110.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1121.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="1132.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="1143.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="1158.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="1169.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="1192.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="1203.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="1221.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1232.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,1241.0 h329.2 l6,6 v9.0 h-335.2 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1252.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → rispondi (else)  (dopo 3 ripetizioni, --loo…</text>
+<rect x="694.5" y="1263.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1274.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">rispondi</text>
+<rect x="341.6" y="1289.0" width="142.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="412.8" y="1300.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rdistanza : risposta($R)</text>
+<path d="M694.5,1317.0 h228.1 l6,6 v9.0 h-234.1 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1328.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">replyTo palla: nessuna richiesta pendente</text>
+<path d="M694.5,1338.0 h281.3 l6,6 v9.0 h-287.3 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1349.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">replyTo parallelogramma: nessuna richiesta pendente</text>
+<path d="M694.5,1359.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1368.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="1379.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="1390.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<rect x="694.5" y="1400.0" width="93.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="741.4" y="1411.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">iniziaConVspace</text>
+<path d="M694.5,1420.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1431.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="1442.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="1453.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="1468.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="1479.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="1502.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="1513.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="1531.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1542.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,1551.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1562.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="1573.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="1584.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="1599.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="1610.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="1633.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="1644.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="1662.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1673.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,1682.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1693.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="1704.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="1715.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="1730.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="1741.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="1764.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="1775.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="1793.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1804.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,1813.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1824.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="1835.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="1846.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="1861.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="1872.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="1895.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="1906.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="1924.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1935.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,1944.0 h329.2 l6,6 v9.0 h-335.2 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1955.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → rispondi (else)  (dopo 3 ripetizioni, --loo…</text>
+<rect x="694.5" y="1966.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="1977.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">rispondi</text>
+<path d="M694.5,1986.0 h244.1 l6,6 v9.0 h-250.1 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="1997.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">replyTo distanza: nessuna richiesta pendente</text>
+<rect x="350.0" y="2013.0" width="125.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="412.8" y="2024.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rpalla : risposta($R)</text>
+<path d="M694.5,2041.0 h281.3 l6,6 v9.0 h-287.3 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2052.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">replyTo parallelogramma: nessuna richiesta pendente</text>
+<path d="M694.5,2062.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2071.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="2082.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="2093.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<rect x="694.5" y="2103.0" width="93.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="741.4" y="2114.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">iniziaConVspace</text>
+<path d="M694.5,2123.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2134.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="2145.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="2156.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="2171.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="2182.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="2205.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="2216.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="2234.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="2245.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,2254.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2265.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="2276.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="2287.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="2302.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="2313.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="2336.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="2347.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="2365.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="2376.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,2385.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2396.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="2407.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="2418.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="2433.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="2444.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="2467.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="2478.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="2496.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="2507.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,2516.0 h159.0 l6,6 v9.0 h-165.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2527.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → chiediVspace</text>
+<rect x="694.5" y="2538.0" width="77.8" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="733.4" y="2549.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">chiediVspace</text>
+<rect x="458.4" y="2564.0" width="153.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="535.2" y="2575.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#1565c0">combina : combina($Cf,$Vs)</text>
+<rect x="438.5" y="2598.0" width="198.4" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="537.7" y="2609.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rcombina : risposta(R)  (presunta)</text>
+<rect x="694.5" y="2627.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="2638.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">ricevuta</text>
+<path d="M694.5,2647.0 h329.2 l6,6 v9.0 h-335.2 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2658.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">[C.inCorso()] → rispondi (else)  (dopo 3 ripetizioni, --loo…</text>
+<rect x="694.5" y="2669.0" width="56.6" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="722.8" y="2680.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">rispondi</text>
+<path d="M694.5,2689.0 h244.1 l6,6 v9.0 h-250.1 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2700.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">replyTo distanza: nessuna richiesta pendente</text>
+<path d="M694.5,2710.0 h228.1 l6,6 v9.0 h-234.1 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2721.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">replyTo palla: nessuna richiesta pendente</text>
+<rect x="322.0" y="2737.0" width="181.6" height="14" rx="2" fill="#fff" fill-opacity="0.85"/>
+<text x="412.8" y="2748.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#00838f">rparallelogramma : risposta($R)</text>
+<path d="M694.5,2765.0 h143.0 l6,6 v7.0 h-149.0 z" fill="#fffbe6" stroke="#b0a060" stroke-width="0.8"/>
+<text x="700.5" y="2774.0" font-size="9.5" text-anchor="start" font-weight="normal" fill="#5a4a00">updateResource S.ultima()</text>
+<rect x="694.5" y="2785.0" width="45.9" height="15" rx="7" fill="#fff" stroke="#777" stroke-width="0.9"/>
+<text x="717.5" y="2796.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">attesa</text>
+<text x="20.0" y="2823.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#333" font-style="italic">■ fine della simulazione: nessun altro evento possibile: in attesa: normr2 in attesa</text>
+<rect x="20" y="2829.0" width="760.0" height="110.0" rx="6" fill="#fff" stroke="#999"/>
+<text x="32.0" y="2849.0" font-size="12" text-anchor="start" font-weight="bold" fill="#111">Legenda</text>
+<line x1="34.0" y1="2865.0" x2="104.0" y2="2865.0" stroke="#1565c0" stroke-width="1.4" marker-end="url(#f1565c0)"/>
+<text x="118.0" y="2869.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#111">request (asincrona; la risposta arriva come reply)</text>
+<line x1="34.0" y1="2885.0" x2="104.0" y2="2885.0" stroke="#00838f" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#o00838f)"/>
+<text x="118.0" y="2889.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#111">reply (replyTo)</text>
+<rect x="64" y="2895.0" width="10" height="16" fill="#e3f0fc" stroke="#1f3b5c"/>
+<text x="118.0" y="2909.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#111">barra di attivazione: l&#x27;attore esegue (dal prelievo di un messaggio al blocco)</text>
+<rect x="44" y="2917.0" width="50" height="15" rx="7" fill="#fff" stroke="#777"/>
+<text x="69.0" y="2928.0" font-size="9.5" text-anchor="middle" font-weight="normal" fill="#444" font-style="italic">stato</text>
+<text x="118.0" y="2929.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#111">stato in cui entra l&#x27;attore;   ⧗ scadenza whenTime;   nota gialla: scelta o azione non visibile</text>
+<text x="20.0" y="2955.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#444">Una sola esecuzione possibile: condizioni [# ... #] non valutate (ramo then, salvo --else), tempo logico (whenTime scatta solo a sistema fermo), risposte presunte per gli</text>
+<text x="20.0" y="2970.0" font-size="10.5" text-anchor="start" font-weight="normal" fill="#444">attori passivi.</text>
+</svg>

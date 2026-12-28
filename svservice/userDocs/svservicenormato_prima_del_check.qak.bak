@@ -30,18 +30,23 @@ ModelFor Project: svservice
  *   vspacer2 -> normr2 : msg(rcombina,reply,vspacer2,normr2,risposta(ok(vec([3,4]))),..)
  *   msg(rdistanza,reply,normr2,cliente,risposta(ok(5)),1)
  */
-
+ 
 /* ---------------- il contratto del servizio normato ---------------- */
 Request norma           : norma(V,TIPO)               "la norma di V; TIPO = uno | due | inf | quadro"
 Reply   rnorma          : risposta(R) for norma           "ok(VALORE) | errore(M); VALORE razionale oppure radq(Q)"
+
 Request assiominorma    : assiominorma(TIPO)          "positivita, omogeneita, disuguaglianza triangolare, su vettori casuali"
 Reply   rassiominorma   : risposta(R) for assiominorma    "ok(assiomi(TIPO,[vale(A) | violato(A,'controesempio'), ...])) | errore(M)"
+
 Request distanza        : distanza(U,V,TIPO)          "||U - V||"
 Reply   rdistanza       : risposta(R) for distanza        "ok(VALORE) | errore(M)"
+
 Request palla           : palla(C,R,V,TIPO)           "V sta nella palla chiusa di centro C e raggio R?"
 Reply   rpalla          : risposta(R) for palla           "ok(dentro(D)) | ok(bordo(D)) | ok(fuori(D)) | errore(M); D = ||V - C||"
+
 Request parallelogramma : parallelogramma(U,V,TIPO)   "vale ||U+V||^2 + ||U-V||^2 = 2||U||^2 + 2||V||^2 ?"
 Reply   rparallelogramma: risposta(R) for parallelogramma "ok(vale(L)) | ok(nonvale(L,R)) | errore(M)"
+
 Request operazioni      : operazioni(X)               "il contratto: dominio, norme, operazioni locali e che usano vspacer2"
 Reply   roperazioni     : risposta(R) for operazioni      "ok(operazioni(...))"
 
