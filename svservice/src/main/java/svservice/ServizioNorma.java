@@ -204,6 +204,11 @@ public class ServizioNorma<V> {
         /** vspace non ha risposto in tempo */
         public void assente() { errore = "errore('il servizio vspace non risponde')"; }
 
+        /** il Context di vspace ha rifiutato la richiesta (reply requestfailed(REQID,CAUSA)) */
+        public void rifiutata(String reqId, String causa) {
+            errore = "errore('vspace ha rifiutato " + reqId + ": " + causa.replace("'", "") + "')";
+        }
+
         public String risultato() {
             String r;
             if (errore != null) r = errore;

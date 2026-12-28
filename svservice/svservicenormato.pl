@@ -50,6 +50,7 @@ msgdoc( roperazioni, 'ok(operazioni(...))' ).
 msgdoc( combina, 'combinazione lineare (servizio vspace, svservice.qak)' ).
 replyfor( rcombina, combina ).
 msgdoc( rcombina, 'ok(V) | errore(M)' ).
+msgdoc( requestfailed, 'la request REQID e` stata rifiutata dal Context del destinatario' ).
 %====================================================================================
 context(ctxsvservice, "127.0.0.1",  "TCP", "8130").
 context(ctxsvnormato, "localhost",  "TCP", "8131").

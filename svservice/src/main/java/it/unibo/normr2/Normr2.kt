@@ -126,6 +126,7 @@ class Normr2 ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 					}	 	 
 					 transition(edgeName="t06",targetState="vspaceAssente",cond=whenTimeout("local_tout_"+name+"_chiediVspace"))   
 					transition(edgeName="t07",targetState="ricevuta",cond=whenReply("rcombina"))
+					transition(edgeName="t08",targetState="vspaceRifiuta",cond=whenReply("requestfailed"))
 				}	 
 				state("ricevuta") { //this:State
 					action { //it:State
@@ -143,6 +144,19 @@ class Normr2 ( name: String, scope: CoroutineScope, isconfined: Boolean=false, i
 				state("vspaceAssente") { //this:State
 					action { //it:State
 						 C.assente()  
+						//genTimer( actor, state )
+					}
+					//After Lenzi Aug2002
+					sysaction { //it:State
+					}	 	 
+					 transition( edgeName="goto",targetState="rispondi", cond=doswitch() )
+				}	 
+				state("vspaceRifiuta") { //this:State
+					action { //it:State
+						   if( currentMsg.msgId( )== "requestfailed" && checkMsgContent( Term.createTerm("requestfailed(REQID,CAUSA)"), Term.createTerm("requestfailed(REQID,CAUSA)"), 
+						                        currentMsg.msgContent()) ) { //set msgArgList
+								 C.rifiutata(payloadArg(0), payloadArg(1))  
+						}
 						//genTimer( actor, state )
 					}
 					//After Lenzi Aug2002

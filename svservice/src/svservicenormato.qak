@@ -1,5 +1,5 @@
 System -check svservicenormato
-ModelFor Project: svservicenormato
+ModelFor Project: svservicenormato 
 /* 
  * svservice - sprint 2a: il servizio normato su R2
  *
@@ -65,6 +65,13 @@ Reply   roperazioni     : risposta(R) for operazioni      "ok(operazioni(...))"
 /* ---------------- la parte del contratto di vspace che normr2 usa ---------------- */
 Request combina         : combina(COEFF,VETTORI)      "combinazione lineare (servizio vspace, svservice.qak)"
 Reply   rcombina        : risposta(R) for combina         "ok(V) | errore(M)"
+
+/* reply standard che il Context del destinatario invia quando rifiuta una request
+ * (unibo.qakactor23 ContextMsgHandler/MsgCheck): CAUSA = unknowndest | unknownmsg | badsyntax
+ * | badcontent('MODELLO') | badvalue('MODELLO'). Oggi va dichiarata e attesa con
+ *     whenReply requestfailed
+ * (proposta: un messaggio predefinito, atteso con  whenFailed, senza dichiarazione). */
+Reply   requestfailed   : requestfailed(REQID,CAUSA)  "la request REQID e' stata rifiutata dal Context del destinatario"
  
 /* ---------------- predicati di supporto per le clausole where ----------------
  * Prolog dell'utente, caricato solo dal motore del controllo dei messaggi (MsgCheck) del Context.
@@ -153,8 +160,9 @@ QActor normr2 context ctxsvnormato {
 		request vspacer2 -m combina : combina($Cf,$Vs)
 	}
 	Transition t0
-		whenTime 3000      -> vspaceAssente
-		whenReply rcombina -> ricevuta
+		whenTime 3000             -> vspaceAssente
+		whenReply rcombina        -> ricevuta
+		whenReply requestfailed   -> vspaceRifiuta		//rifiuto del Context di vspacer2 (vedi requestfailed)
 
 	State ricevuta{
 		[# C.ricevi(currentMsg.msgContent()) #]
@@ -163,6 +171,14 @@ QActor normr2 context ctxsvnormato {
 
 	State vspaceAssente{
 		[# C.assente() #]
+	}
+	Goto rispondi
+
+	/* il Context di vspacer2 ha rifiutato combina: la causa diventa l'errore della risposta al cliente */
+	State vspaceRifiuta{
+		onMsg( requestfailed : requestfailed(REQID,CAUSA) ){
+			[# C.rifiutata(payloadArg(0), payloadArg(1)) #]
+		}
 	}
 	Goto rispondi
 
