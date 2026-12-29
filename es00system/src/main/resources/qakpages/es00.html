@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Es00 – Un sistema che esiste</title>
+<style>
+ body{font-family:Georgia,"Times New Roman",serif;max-width:56em;margin:2em auto;padding:0 1.2em;color:#111;background:#fff;line-height:1.5}
+ h1{font-size:1.45em;border-bottom:2px solid #333;padding-bottom:.2em}
+ h2{font-size:1.15em;margin-top:2em;border-bottom:1px solid #999}
+ code,pre{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+ pre{background:#f6f6f6;border:1px solid #ccc;padding:.6em .8em;overflow-x:auto;line-height:1.3}
+ table{border-collapse:collapse;margin:.8em 0;font-size:.92em;width:100%}
+ th,td{border:1px solid #999;padding:.3em .5em;vertical-align:top;text-align:left}
+ th{background:#eee}
+ .nota{border-left:4px solid #557;background:#f3f4f9;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .nota b.t{display:block;margin-bottom:.2em}
+ .meta{font-size:.9em;color:#444}
+ #live{border:1px solid #bbb;padding:.5em .9em;font-size:.92em}
+</style>
+</head>
+<body>
+<h1>Es00 – Un sistema che esiste</h1>
+<p class="meta">Il sistema qak attraverso esempi · percorso base · livello 0: il modello come primo artefatto<br>
+Modello: <a href="https://github.com/anatali/isss27reference/blob/main/es00system/src/es00system.qak">es00system/src/es00system.qak</a>
+(collegamento al ramo <code>main</code>; dopo il push va sostituito con il permalink al commit) ·
+progetto: <a href="https://github.com/anatali/isss27reference/tree/main/es00system">isss27reference/es00system</a></p>
+
+<h2>1. Da fuori</h2>
+<p>Su <code>http://localhost:8010/</code> c'è un sistema. Un cliente qualsiasi (un browser, un programma) può sapere tre cose senza conoscere nulla di qak:</p>
+<ul>
+ <li>che il sistema <b>esiste</b>: alla porta 8010 qualcuno risponde;</li>
+ <li><b>come si chiama</b> e <b>di quali parti è fatto</b>: la pagina del sistema (<a href="/">/</a>) e la sua descrizione in JSON (<a href="/info.json">/info.json</a>);</li>
+ <li>che <b>non accetta ancora alcun messaggio</b>: il suo contratto è vuoto.</li>
+</ul>
+<p>Questa stessa scheda è servita dal sistema (<code>/es00.html</code>).</p>
+
+<div id="live">Descrizione letta ora dal sistema in esecuzione: <span id="liveinfo">(in attesa)</span></div>
+
+<h2>2. Da dentro</h2>
+<pre>System es00system
+ModelFor Requirements: es00system
+
+Context ctxes00 ip [host="localhost" port=8010]
+
+QActor hello context ctxes00 {
+	State s0 initial {
+		println("hello | il sistema es00system esiste") color blue
+	}
+}</pre>
+<table>
+<tr><th>frase</th><th>significato</th></tr>
+<tr><td><code>System es00system</code></td><td>il nome del sistema: il tutto, fatto di Context, attori e infrastruttura</td></tr>
+<tr><td><code>ModelFor Requirements</code></td><td>la fase del ciclo a cui appartiene il modello: qui i requisiti. È una clausola obbligatoria</td></tr>
+<tr><td><code>Context ctxes00 ip [...]</code></td><td>il nodo di elaborazione: una JVM raggiungibile su <code>localhost:8010</code>, ambiente in cui vivono gli attori e abilitatore delle comunicazioni</td></tr>
+<tr><td><code>QActor hello context ctxes00</code></td><td>il componente attivo: ha un nome, un flusso di controllo proprio e una coda dei messaggi (che qui resta vuota)</td></tr>
+<tr><td><code>State s0 initial { ... }</code></td><td>il comportamento come automa a stati finiti: un solo stato, nessuna transizione. L'attore stampa una riga e resta in vita</td></tr>
+</table>
+
+<div class="nota"><b class="t">Perché non c'è <code>terminate</code></b>
+Con <code>terminate 0</code> nello stato l'attore finirebbe dopo la stampa. Qui si vuole un sistema che resti in esecuzione, così che da fuori si possa interrogarlo.</div>
+
+<h2>3. Che cosa produce la factory</h2>
+<p>Dal modello la qak factory (il plugin Eclipse <code>it.unibo.Qactork</code>) genera:</p>
+<table>
+<tr><th>prodotto</th><th>che cos'è</th></tr>
+<tr><td><code>es00system.pl</code></td><td>la descrizione del sistema in Prolog: <code>context(ctxes00, ...)</code>, <code>qactor(hello, ctxes00, ...)</code>. Ogni Context la legge all'avvio</td></tr>
+<tr><td><code>src/main/java/it/unibo/hello/Hello.kt</code></td><td>l'attore in Kotlin, come specializzazione di <code>ActorBasicFsm</code> della libreria <code>unibo.qakactor23</code></td></tr>
+<tr><td><code>src/main/java/it/unibo/ctxes00/MainCtxes00.kt</code></td><td>il programma che avvia il Context <code>ctxes00</code></td></tr>
+<tr><td><code>build2027.gradle</code></td><td>la parte di build che dipende dal modello (classe principale, test, figure)</td></tr>
+<tr><td>figure in <code>src/main/resources</code></td><td>architettura, sequenza, stati: generate dai task Gradle <code>qakFigures</code>, <code>qakSequenceDiagrams</code>, <code>qakStateDiagrams</code></td></tr>
+</table>
+<p>Il file <code>sysRules.pl</code> (regole di supporto del Context) è lo stesso per tutti i sistemi.</p>
+
+<h2>4. Problema tecnologico</h2>
+<p>Che cosa serve perché un componente attivo, con un nome, esista ed esegua su un nodo e sia riconoscibile da fuori? In un'applicazione Java o Kotlin scritta a mano
+bisognerebbe scegliere un server, una porta, un formato per descrivere il servizio, un modo di avviarlo. Qui sono tutte conseguenze di tre frasi del modello.</p>
+
+<h2>5. Problema di processo</h2>
+<p>Il modello è il <b>primo artefatto</b> del progetto, prima di qualunque codice scritto a mano. Dichiara la fase a cui appartiene (<code>ModelFor</code>) ed è
+<b>eseguibile da subito</b>: già nei requisiti si può far girare il sistema, vederne la struttura e verificarla con dei test.</p>
+
+<h2>6. Che cosa chiedere all'AI</h2>
+<ul>
+ <li>spiegare ogni file prodotto dalla factory, mettendolo in corrispondenza con le frasi del modello;</li>
+ <li>ricavare dal modello le affermazioni verificabili da fuori e scrivere i test corrispondenti (sezione 7), senza leggere il codice generato.</li>
+</ul>
+
+<h2>7. Verifica</h2>
+<p>Dal modello si ricavano tre affermazioni verificabili da fuori. Il test <code>src/test/java/es00/Es00Test.java</code> le controlla, interrogando il sistema come
+farebbe un cliente qualsiasi:</p>
+<table>
+<tr><th>affermazione ricavata dal modello</th><th>test</th></tr>
+<tr><td>esiste un nodo su <code>localhost:8010</code></td><td><code>ilNodoEsiste</code>: <code>GET /</code> restituisce una pagina</td></tr>
+<tr><td>il sistema si chiama <code>es00system</code> e contiene <code>hello</code> in <code>ctxes00</code></td><td><code>ilSistemaEQuelloDelModello</code>: <code>GET /info.json</code></td></tr>
+<tr><td>la scheda dell'esempio è servita dal sistema</td><td><code>laSchedaEServitaDalSistema</code>: <code>GET /es00.html</code></td></tr>
+</table>
+<p>Esecuzione: <code>gradlew run</code> (poi <a href="/">http://localhost:8010/</a>), oppure <code>gradlew test</code>, che avvia il sistema da sé.</p>
+
+<script>
+(function(){
+  var span = document.getElementById("liveinfo");
+  if( location.protocol.indexOf("http") !== 0 ){
+    span.textContent = "non disponibile: la scheda è aperta come file, non servita dal sistema.";
+    return;
+  }
+  fetch("/info.json").then(function(r){ return r.json(); }).then(function(j){
+    span.textContent = JSON.stringify(j).slice(0, 400);
+  }).catch(function(e){ span.textContent = "errore: " + e; });
+})();
+</script>
+</body>
+</html>

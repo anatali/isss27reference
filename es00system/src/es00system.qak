@@ -1,0 +1,27 @@
+/*
+ * ============================================================================
+ * Es00 - Un sistema che esiste
+ * ----------------------------------------------------------------------------
+ * Percorso base, livello 0: il modello come primo artefatto.
+ *
+ * DA FUORI: su http://localhost:8010/ c'e' un sistema di nome es00system.
+ *   La pagina del Context dice di quali parti e' fatto e che non accetta
+ *   ancora alcun messaggio; /info.json da' la stessa descrizione in JSON;
+ *   /es00.html e' la scheda dell'esempio (src/main/resources/qakpages).
+ *
+ * DA DENTRO: un Context (il nodo: una JVM su localhost:8010) e un QActor
+ *   (hello) con un solo stato. Nessun messaggio: il contratto e' vuoto.
+ *
+ * ModelFor Requirements: e' il primo modello del ciclo; e' gia' eseguibile.
+ * ============================================================================
+ */
+System es00system
+ModelFor Requirements: es00system
+
+Context ctxes00 ip [host="localhost" port=8010]
+
+QActor hello context ctxes00 {
+	State s0 initial { 
+		println("hello | il sistema es00system esiste") color blue
+	}
+}

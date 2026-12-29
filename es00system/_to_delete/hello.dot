@@ -1,0 +1,12 @@
+digraph "hello" {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=18, labelloc=t, label="QActor: hello   (context: ctxes00)", nodesep=0.9, ranksep=1.2, newrank=true, pad=0.4, splines=ortho];
+  node  [shape=box, style=filled, fontname="Helvetica", fontsize=10, margin="0.16,0.08"];
+  edge  [fontname="Helvetica", fontsize=9, arrowsize=0.8];
+  "s0" [label=<<B>s0</B><BR/>hello | il sistema es00system<BR/>esiste>, fillcolor="#f5f5f5", color="#666666"];
+  "__start__" [shape=point, width=0.14, color="#a50022"];
+  "__start__" -> "s0" [color="#a50022", penwidth=3, arrowsize=1.2];
+  subgraph "cluster_legend" {
+    label=<<B>Legenda</B>>; labeljust=l; fontname="Helvetica"; fontsize=10; style="rounded"; color="#bbbbbb";
+    "__legend" [shape=plaintext, style="", fontsize=10, label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2"><TR><TD ALIGN="LEFT">&#9472;&#9472;&#9472;&#9472;&#9654;</TD><TD ALIGN="LEFT">messages</TD></TR><TR><TD ALIGN="LEFT">- - - &#9654;</TD><TD ALIGN="LEFT">Goto</TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="7">&#9472;&#9472;&#9472;&#9472;</FONT>&#9654;</TD><TD ALIGN="LEFT">handle error (linea sottile)</TD></TR></TABLE>>];
+  }
+}
