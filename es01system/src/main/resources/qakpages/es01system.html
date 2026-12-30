@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Es01 – Un comando: la lampada</title>
+<style>
+ body{font-family:Georgia,"Times New Roman",serif;max-width:56em;margin:2em auto;padding:0 1.2em;color:#111;background:#fff;line-height:1.5}
+ h1{font-size:1.45em;border-bottom:2px solid #333;padding-bottom:.2em}
+ h2{font-size:1.15em;margin-top:2em;border-bottom:1px solid #999}
+ code,pre{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+ pre{background:#f6f6f6;border:1px solid #ccc;padding:.6em .8em;overflow-x:auto;line-height:1.3}
+ table{border-collapse:collapse;margin:.8em 0;font-size:.92em;width:100%}
+ th,td{border:1px solid #999;padding:.3em .5em;vertical-align:top;text-align:left}
+ th{background:#eee}
+ .nota{border-left:4px solid #557;background:#f3f4f9;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .nota b.t{display:block;margin-bottom:.2em}
+ .meta{font-size:.9em;color:#444}
+ #live{border:1px solid #bbb;padding:.5em .9em;font-size:.92em}
+</style>
+</head>
+<body>
+<h1>Es01 – Un comando: la lampada</h1>
+<p class="meta">Il sistema qak attraverso esempi · percorso base · livello 1: le interazioni elementari<br>
+Modello: <a href="https://github.com/anatali/isss27reference/blob/main/es01system/src/es01system.qak">es01system/src/es01system.qak</a>
+(collegamento al ramo <code>main</code>: dopo il push va sostituito con il permalink al commit) ·
+progetto: <a href="https://github.com/anatali/isss27reference/tree/main/es01system">isss27reference/es01system</a> ·
+esempio precedente: <a href="https://github.com/anatali/isss27reference/tree/main/es00system">es00system</a></p>
+
+<h2>1. Da fuori</h2>
+<p>Su <code>localhost:8020</code> c'è un servizio <code>lamp</code> che accetta due <b>comandi</b>:</p>
+<table>
+<tr><th>comando</th><th>messaggio</th><th>significato</th></tr>
+<tr><td><code>turnon</code></td><td><code>msg(turnon,dispatch,&lt;mittente&gt;,lamp,turnon(X),N)</code></td><td>accendi la lampada</td></tr>
+<tr><td><code>turnoff</code></td><td><code>msg(turnoff,dispatch,&lt;mittente&gt;,lamp,turnoff(X),N)</code></td><td>spegni la lampada</td></tr>
+</table>
+<p>Il servizio non risponde: chi invia un comando non riceve nulla. Lo stato della lampada, <code>lamp(on)</code> oppure <code>lamp(off)</code>, si può però leggere da fuori:
+<code>GET coap://localhost:8020/ctxes01/lamp</code>.</p>
+
+<div id="live">Stato letto ora dal sistema in esecuzione: <span id="livestate">(in attesa)</span></div>
+
+<div class="nota"><b class="t">Dispatch</b>
+È il messaggio di tipo <i>comando</i>: ha un destinatario esplicito e nessuna risposta (in inglese <i>fire-and-forget</i>, «spara e dimentica»). Chi lo invia non si blocca e non
+sa quando, né se, il comando sarà eseguito. Le domande con risposta (<code>Request</code>/<code>Reply</code>) sono il tema di Es02.</div>
+
+<h2>2. Da dentro</h2>
+<pre>System es01system
+ModelFor Requirements: es01system
+
+Dispatch turnon  : turnon(X)    "accendi la lampada"
+Dispatch turnoff : turnoff(X)   "spegni la lampada" 
+  
+Context ctxes01 ip [host="localhost" port=8020]
+
+QActor lamp context ctxes01 {
+	State s0 initial {
+		[# clearlog("./logs/app_es01system.log") #]      //registro vuoto a ogni avvio (vedi logback.xml)
+	}
+	Goto off
+
+	State off {
+		println("lamp | spenta") color blue
+		updateResource [# "lamp(off)" #]
+		[# logger.info( "actor $name in state:${currentState.stateName}" ) #]
+	}
+	Transition t0 whenMsg turnon -&gt; on
+
+	State on {
+		println("lamp | accesa") color green
+		updateResource [# "lamp(on)" #]
+		[# logger.info( "actor $name in state:${currentState.stateName}" ) #]
+	}
+	Transition t1 whenMsg turnoff -&gt; off
+}</pre>
+<table>
+<tr><th>frase</th><th>significato</th></tr>
+<tr><td><code>Dispatch turnon : turnon(X) "..."</code></td><td>il contratto: nome del messaggio, forma del contenuto (un termine Prolog; <code>X</code> è una variabile, quindi qualunque argomento va bene) e commento, che diventa la documentazione del messaggio</td></tr>
+<tr><td><code>State s0 initial</code> ... <code>Goto off</code></td><td>lo stato iniziale, eseguito una sola volta: svuota il registro (sezione 11) e passa subito a <code>off</code></td></tr>
+<tr><td><code>State off</code>, <code>State on</code></td><td>i due stati della lampada</td></tr>
+<tr><td><code>[# logger.info(...) #]</code></td><td>scrive una riga nel registro dell'attore (sezione 11)</td></tr>
+<tr><td><code>Transition t0 whenMsg turnon -> on</code></td><td>nello stato <code>off</code> l'attore attende solo <code>turnon</code>; quando arriva passa a <code>on</code></td></tr>
+<tr><td><code>updateResource [# "lamp(on)" #]</code></td><td>aggiorna lo stato osservabile dell'attore (la risorsa CoAP <code>ctxes01/lamp</code>). Si riprenderà nell'esempio sullo stato osservabile; qui serve a vedere da fuori l'effetto di un comando che non ha risposta</td></tr>
+</table>
+
+<h2>3. Il contenuto dei comandi</h2>
+<p>Nella dichiarazione <code>Dispatch turnon : turnon(X)</code> la parte dopo i due punti è la forma del <b>contenuto</b> (<i>payload</i>) del messaggio: un termine Prolog.
+<code>X</code> comincia con una maiuscola, quindi è una variabile: dal punto di vista della sintassi qualunque argomento va bene.</p>
+<p>Di fatto, in questo modello il contenuto <b>viene ignorato</b>. Le transizioni <code>whenMsg turnon</code> e <code>whenMsg turnoff</code> scelgono solo in base
+all'identificatore del messaggio (il primo campo di <code>msg(turnon,dispatch,...)</code>), e nessuno stato legge il contenuto. Provando con il sistema in esecuzione:</p>
+<table>
+<tr><th>messaggio inviato</th><th>stato dopo</th></tr>
+<tr><td><code>msg(turnon,dispatch,c,lamp,turnon(f(a,b)),1)</code></td><td><code>lamp(on)</code></td></tr>
+<tr><td><code>msg(turnoff,dispatch,c,lamp,turnoff('qualunque cosa'),1)</code></td><td><code>lamp(off)</code></td></tr>
+<tr><td><code>msg(turnon,dispatch,c,lamp,turnoff(1),1)</code></td><td><code>lamp(on)</code>: conta l'identificatore, non il contenuto</td></tr>
+<tr><td><code>msg(turnoff,dispatch,c,lamp,42,1)</code></td><td><code>lamp(off)</code></td></tr>
+</table>
+<p>Anche un contenuto che non ha la forma dichiarata, come <code>turnoff(1)</code> in un <code>turnon</code> o il numero <code>42</code>, viene accettato: senza indicazioni
+esplicite il sistema non confronta il contenuto con la dichiarazione. La forma <code>turnon(X)</code> serve qui soprattutto come documentazione del contratto.</p>
+
+<div class="nota"><b class="t">Termine Prolog</b>
+Un termine è un atomo (<code>on</code>, <code>'qualunque cosa'</code>), un numero (<code>42</code>), una variabile (<code>X</code>, con l'iniziale maiuscola), oppure una struttura
+formata da un nome e da argomenti che sono a loro volta termini (<code>turnon(1)</code>, <code>f(a,b)</code>). qak usa i termini come contenuto dei messaggi perché si possono
+confrontare con una forma attesa per <i>unificazione</i>: <code>turnon(X)</code> e <code>turnon(1)</code> si unificano con <code>X = 1</code>
+(<a href="https://it.wikipedia.org/wiki/Prolog">Prolog</a>).</div>
+
+<p><b>Che cosa vedremo in seguito sul contenuto.</b></p>
+<ul>
+ <li><b>Usare il contenuto</b> (Es02): con <code>onMsg( conv : conv(C) ) { ... }</code> l'attore unifica il contenuto con la forma attesa e ne estrae gli argomenti
+     (<code>payloadArg(0)</code>); il blocco si esegue solo se l'unificazione riesce.</li>
+<li><b>Scegliere in base al contenuto</b> (Es04): una guardia <code>whenMsg ... and [# ... #]</code> rende una transizione dipendente anche dal valore del contenuto.
+     Un'alternativa a questo modello sarebbe un solo comando <code>switch(S)</code>, con <code>S = on | off</code>: il modello avrebbe un messaggio in meno, ma la scelta si
+     sposterebbe dentro uno stato e l'automa ne mostrerebbe meno. È una decisione di analisi.</li>
+ <li><b>Controllare il contenuto al confine</b> (Es08): con <code>System -check</code> il Context confronta il contenuto dei messaggi che arrivano da fuori con la
+     dichiarazione, e con <code>where</code> e <code>CheckRules</code> anche con vincoli sui valori. Una richiesta non conforme riceve la risposta
+     <code>requestfailed(REQID,CAUSA)</code>; un comando non conforme, che non ha risposta, viene scartato e annotato nel registro del Context.</li>
+ <li><b>Controllare il contenuto mentre si scrive il modello</b> (nota di Es09): il validatore confronta con le dichiarazioni i contenuti scritti negli invii del
+     modello (<code>forward</code>, <code>request</code>, <code>emit</code>, ...), già nell'editor.</li>
+</ul>
+
+<h2>4. Il comando nello stato sbagliato</h2>
+<p>Che cosa succede a un <code>turnon</code> che arriva quando la lampada è già accesa? Lo stato <code>on</code> attende solo <code>turnoff</code>. Il comando <b>non viene scartato</b>:
+l'attore lo mette da parte in una seconda coda (<code>msgQueueStore</code>) e lo elaborerà appena uno stato lo attenderà. Al termine di ogni stato l'attore consulta prima i
+messaggi accantonati, poi quelli appena arrivati.</p>
+<table>
+<tr><th>comando ricevuto</th><th>stato prima</th><th>che cosa fa l'attore</th><th>stato dopo</th></tr>
+<tr><td><code>turnon</code></td><td><code>off</code></td><td>transizione <code>t0</code></td><td><code>on</code></td></tr>
+<tr><td><code>turnon</code></td><td><code>on</code></td><td>nessuna transizione lo attende: lo accantona</td><td><code>on</code></td></tr>
+<tr><td><code>turnoff</code></td><td><code>on</code></td><td>transizione <code>t1</code></td><td><code>off</code></td></tr>
+<tr><td>(il <code>turnon</code> accantonato)</td><td><code>off</code></td><td>transizione <code>t0</code></td><td><code>on</code></td></tr>
+</table>
+<p>Dopo <code>turnon, turnon, turnoff</code> la lampada è quindi <b>accesa</b>. È una scelta del linguaggio, e va conosciuta: comandi e domande non si perdono, le notizie
+(eventi) sì. Se un requisito chiede altro, il modello deve dirlo. Per esempio, con <code>discardMsg On</code> nello stato <code>on</code> i comandi non attesi vengono scartati e
+dopo la stessa sequenza la lampada è spenta.</p>
+
+<div class="nota"><b class="t">Un'analogia: la posta in arrivo</b>
+Chi riceve una lettera che non è il momento di leggere la mette da parte, non la butta. La riprenderà quando sarà pronto. Una notizia del telegiornale, invece, se non la si
+ascolta quando passa è persa. Comandi e domande sono lettere; gli eventi sono notizie.</div>
+
+<h2>5. Problema tecnologico</h2>
+<p>Chiedere a un componente di fare qualcosa senza attendere risposta. I messaggi si elaborano uno alla volta, nell'ordine di arrivo, ma solo quando lo stato li attende.
+E poiché non c'è risposta, si pone una domanda pratica: <b>come si verifica che un comando ha avuto effetto?</b> Qui osservando lo stato del servizio.</p>
+
+<h2>6. Osservare un servizio</h2>
+<p>Per es01system le fonti di osservazione sono tre (gli osservatori attivi del cliente sono descritti nella sezione 10, il registro reale e il modo di scriverci dagli stati nella sezione 11):</p><table>
+<tr><th>fonte</th><th>da dove</th><th>che cosa riporta</th></tr>
+<tr><td><b>stato osservabile</b></td><td><code>updateResource</code> nel modello; osservatori CoAP e WebSocket (sezione 10), la riga «stato letto ora» di questa pagina</td>
+ <td>la proiezione dello stato che il modello decide di rendere pubblica: <code>lamp(on)</code> | <code>lamp(off)</code></td></tr>
+<tr><td><b>console</b></td><td><code>println</code> negli stati; messaggi dell'infrastruttura</td><td>ciò che accade mentre accade, per chi guarda il terminale del servizio</td></tr>
+<tr><td><b>registro</b> (<i>log</i>)</td><td>il file <code>logs/app_es01system.log</code>, nella cartella di lavoro del servizio</td>
+ <td>righe con data, ora, attore e testo, scritte dall'infrastruttura e dal codice degli stati; restano dopo la fine dell'esecuzione</td></tr>
+</table>
+
+<h3>Ruoli diversi</h3>
+<p>Osservatori attivi e registro rispondono a domande diverse:</p>
+<table>
+<tr><th></th><th>osservatore attivo</th><th>registro</th></tr>
+<tr><td>chi lo usa</td><td>altri componenti e clienti del servizio (anche alieni), la pagina</td><td>chi sviluppa, verifica o diagnostica il servizio</td></tr>
+<tr><td>quando</td><td>in tempo reale: la notifica arriva quando lo stato cambia (<i>push</i>)</td><td>dopo: si legge il file, anche a esecuzione terminata</td></tr>
+<tr><td>che cosa</td><td>solo lo stato che il modello rende pubblico con <code>updateResource</code></td><td>anche i dettagli interni: messaggi accantonati, scelte del codice, valori intermedi</td></tr>
+<tr><td>forma</td><td>fa parte del <b>contratto</b>: chi osserva conta su <code>lamp(on)</code> | <code>lamp(off)</code></td><td>non è un'interfaccia: il testo può cambiare a ogni versione</td></tr>
+<tr><td>effetto sul sistema</td><td>è un'interazione: il cliente si registra presso il servizio (<code>wsobserve</code>, CoAP observe)</td><td>nessuna interazione: il servizio scrive, nessuno si registra</td></tr>
+</table>
+<p>In breve: l'osservatore fa parte del sistema in esercizio, il registro fa parte del lavoro su quel sistema. Un cliente non dovrebbe mai leggere il registro per sapere lo stato
+del servizio; chi scrive un test può farlo, per verificare che un messaggio sia stato accantonato o scartato.</p>
+
+<div class="nota"><b class="t">Un'analogia: lo strumento di bordo e la scatola nera</b>
+Gli strumenti di bordo di un aereo mostrano al pilota velocità e quota mentre il volo si svolge: sono osservatori attivi. La scatola nera registra molto di più e si legge dopo, per
+capire che cosa è successo. Nessuno pilota guardando la scatola nera, e nessuno ricostruisce un incidente dagli strumenti di bordo.</div>
+
+<h2>7. Problema di processo</h2>
+<p>Un requisito diventa un messaggio e una reazione. Il caso del «comando nello stato sbagliato» emerge leggendo l'automa del modello, non scrivendo codice. È una decisione
+di analisi (accantonare o scartare), da prendere con il committente prima di produrre il codice.</p>
+
+<h2>8. Che cosa chiedere all'AI</h2>
+<ul>
+ <li>elencare le sequenze di comandi possibili e prevedere, dal modello, lo stato finale di ciascuna: sono i primi test;</li>
+ <li>dire, per ogni stato, quali comandi vengono accantonati, e se esiste una sequenza che li fa accumulare senza limite.</li>
+</ul>
+<p><b>Esaminare il registro</b> (sezioni 6 e 11). Il valore viene dal confrontare il registro con il <b>modello</b>, non dal leggerlo da solo. Con il modello e
+<code>logs/app_es01system.log</code> si può chiedere:</p>
+<ul>
+ <li><b>conformità al modello</b>: le righe <code>actor lamp in state:...</code> formano una traccia degli stati attraversati; ogni passaggio deve essere una transizione
+     dell'automa (<code>s0 → off</code>, <code>off → on</code> solo dopo un <code>turnon</code>, ...). Si chiede di segnalare i passaggi che non lo sono;</li>
+ <li><b>messaggi accantonati e mai consumati</b>: ogni riga <code>adds ... in msgQueueStore</code> è un messaggio messo da parte; si chiede quali non troveranno mai uno
+     stato che li consumi (come <code>blink</code>, o la request <code>turnon</code> dei comandi errati, sezione 10). In un servizio che gira a lungo sono una coda che cresce
+     senza limite: il registro lo mostra, gli osservatori no;</li>
+ <li><b>anomalie dell'infrastruttura</b>: i tentativi <code>not found destination=lampx</code>, i messaggi malformati, gli errori nella gestione dei PUT CoAP, raggruppati per
+     causa e per cliente o protocollo;</li>
+ <li><b>tempi</b>: intervalli anomali fra un comando e il cambiamento di stato, o stati in cui l'attore resta troppo a lungo.</li>
+</ul>
+<p>Tre cautele:</p>
+<ul>
+ <li>quando l'AI trova un'anomalia, conviene farle scrivere il <b>controllo</b> che la rileva (uno script, o un test che legge il registro): la verifica diventa ripetibile,
+     invece di un giudizio da rifare ogni volta;</li>
+ <li>il registro non è un contratto: il testo delle righe dell'infrastruttura può cambiare con il runtime. Le righe scritte dal modello con <code>logger.info</code> sono più
+     stabili; conviene scegliere con cura che cosa il modello vi scrive;</li>
+ <li>il registro può contenere ciò che non va divulgato (contenuti dei messaggi, indirizzi, eventuali segreti): prima di inviarlo a un servizio di AI esterno va guardato.</li>
+</ul>
+
+<div class="nota"><b class="t">Un'analogia con la fisica: i residui</b>
+In un esperimento si confrontano le misure con le previsioni del modello e si studiano gli scarti, i <i>residui</i>. Se i residui hanno una struttura (un andamento, una
+regolarità), il modello trascura qualcosa, o lo strumento ha un difetto. Qui il registro sono le misure, il modello qak la previsione: all'AI si chiede di cercare una
+struttura negli scarti.</div>
+
+
+<h2>9. Verifica</h2>
+<p>Il test <code>src/test/java/es01system/Es01systemTest.java</code> controlla tre affermazioni ricavate dal modello. I comandi passano per TCP; l'effetto si legge con un
+<code>GET</code> CoAP dello stato.</p>
+<table>
+<tr><th>affermazione ricavata dal modello</th><th>test</th></tr>
+<tr><td>all'avvio la lampada è spenta</td><td><code>t1_allAvvioSpenta</code>: stato <code>lamp(off)</code></td></tr>
+<tr><td><code>turnon</code> la accende, <code>turnoff</code> la spegne</td><td><code>t2_accendiSpegni</code></td></tr>
+<tr><td>un comando nello stato sbagliato non va perso</td><td><code>t3_ilComandoNelloStatoSbagliatoNonVaPerso</code>: dopo <code>turnon, turnon, turnoff</code> lo stato è <code>lamp(on)</code></td></tr>
+</table>
+<p>I test dipendono l'uno dall'altro (ciascuno parte dallo stato lasciato dal precedente) e vanno eseguiti in ordine: <code>@FixMethodOrder(NAME_ASCENDING)</code>.
+Esecuzione: <code>gradlew test</code>, che avvia il sistema da sé.</p>
+
+<h2>10. Un cliente alieno: CallerEs01system</h2>
+<p><code>src/main/java/callers/CallerEs01system.java</code> (<a href="https://github.com/anatali/isss27reference/blob/main/es01system/src/main/java/callers/CallerEs01system.java">sorgente</a>)
+invia i comandi con il protocollo scelto, attraverso l'astrazione <code>Interaction</code> di <code>unibo.basicomm23</code>. Poiché l'attore rende osservabile il suo stato
+con <code>updateResource</code>, con WebSocket e CoAP il cliente attiva un <b>osservatore</b> sulla stessa connessione e riceve una notifica a ogni cambiamento:
+non deve chiedere lo stato, gli viene comunicato.</p>
+<table>
+<tr><th>protocollo</th><th>come arriva il comando</th><th>come si vede lo stato</th></tr>
+<tr><td>TCP</td><td><code>forward</code> su <code>localhost:8020</code>: una riga <code>msg(turnon,dispatch,calleres01system,lamp,turnon(1),N)</code></td>
+ <td>nessuna osservazione su TCP: dopo ogni comando il cliente legge lo stato con un <code>GET</code> CoAP</td></tr>
+<tr><td>WebSocket</td><td><code>forward</code> su <code>ws://localhost:8020/</code>: lo stesso messaggio in un frame di testo</td>
+ <td>osservatore della connessione (<code>IObservable</code>). Il cliente invia al Context <code>msg(wsobserve,dispatch,calleres01system,lamp,wsobserve(lampstate),N)</code>;
+ da quel momento riceve, sulla stessa WebSocket, <code>msg(lampstate,dispatch,lamp,calleres01system,changed(lamp(on)),N)</code> a ogni cambiamento</td></tr>
+<tr><td>CoAP</td><td><code>forward</code> come PUT sulla risorsa <code>coap://localhost:8020/ctxes01/lamp</code></td>
+ <td>osservazione CoAP (<i>observe</i>) della stessa risorsa: il server invia una notifica a ogni cambiamento (<code>CoapConnection.observeResource</code>)</td></tr>
+<tr><td>MQTT</td><td>nessuno: il Context non è collegato a un broker (nel modello mancano <code>mqttBroker</code> e <code>+mqtt</code>)</td><td>—</td></tr>
+</table>
+<p>In entrambi i casi la prima notifica riporta lo stato corrente. Con la sequenza predefinita <code>turnon, turnon, turnoff</code> gli osservatori mostrano tutta la storia
+della sezione 4:</p>
+<pre>osservatore ws   | stato: lamp(off)
+invio msg(turnon,dispatch,calleres01system,lamp,turnon(1),1)
+osservatore ws   | stato: lamp(on)
+invio msg(turnon,dispatch,calleres01system,lamp,turnon(1),2)      nessun cambiamento: accantonato
+invio msg(turnoff,dispatch,calleres01system,lamp,turnoff(1),3)
+osservatore ws   | stato: lamp(off)
+osservatore ws   | stato: lamp(on)                               il turnon accantonato</pre>
+<p>Con TCP il <code>GET</code> dopo <code>turnoff</code> legge già <code>lamp(on)</code>: il passaggio per <code>off</code> dura pochissimo e una lettura a intervalli lo perde.
+È la differenza fra <b>interrogare</b> uno stato e <b>osservarlo</b>.</p>
+
+<div class="nota"><b class="t">Osservatore</b>
+Un osservatore è un componente che si registra presso una sorgente e da quel momento riceve una notifica a ogni suo cambiamento, invece di interrogarla periodicamente
+(schema <a href="https://it.wikipedia.org/wiki/Observer_pattern">Observer</a>). In CoAP l'osservazione è un'estensione del protocollo
+(<a href="https://www.rfc-editor.org/rfc/rfc7641">RFC 7641</a>); su WebSocket la offre il Context qak con il messaggio di controllo <code>wsobserve</code>.
+Né l'una né l'altra fanno parte di <code>Interaction</code>: si usano <code>IObservable</code> (WebSocket) e <code>CoapConnection.observeResource</code> (CoAP).</div>
+
+<p>Il cliente ha due parti, che si possono eseguire insieme o separatamente: <code>comandiGiusti</code> (i comandi del contratto, sopra) e
+<code>comandiErrati</code>, messaggi che il contratto non prevede o che non lo rispettano. Per ciascuno il cliente stampa l'effetto atteso e lo stato prima e dopo.</p>
+<table>
+<tr><th>comando errato</th><th>messaggio</th><th>che cosa succede (TCP, WebSocket)</th><th>con CoAP</th></tr>
+<tr><td>1. comando non dichiarato</td><td><code>msg(blink,dispatch,...,lamp,blink(1),N)</code></td>
+ <td>nessun effetto: <code>lamp</code> lo accantona e nessuno stato lo attenderà mai. Rimane in <code>msgQueueStore</code> per sempre</td><td>uguale</td></tr>
+<tr><td>2. messaggio malformato</td><td><code>msg(turnon,dispatch,...,lamp,turnon(,N)</code></td>
+ <td>nessun effetto: il Context non riesce a interpretarlo come termine e lo scarta, senza avvisare il mittente</td><td>uguale (errore nel registro del Context)</td></tr>
+<tr><td>3. request al posto del dispatch</td><td><code>msg(turnon,request,...,lamp,turnon(1),N)</code></td>
+ <td>nessun effetto: le transizioni attendono il <i>dispatch</i> <code>turnon</code>; la request resta accantonata</td><td>uguale; il PUT attende una risposta che non arriverà, fino alla scadenza del cliente</td></tr>
+<tr><td>4. destinatario inesistente</td><td><code>msg(turnoff,dispatch,...,lampx,turnoff(1),N)</code></td>
+ <td>nessun effetto: il Context cerca <code>lampx</code> per circa 5 secondi (10 tentativi), poi scarta il messaggio</td>
+ <td><b>lo esegue <code>lamp</code></b>: con CoAP il destinatario è la risorsa del PUT (<code>ctxes01/lamp</code>), non il campo destinatario del messaggio</td></tr>
+<tr><td>5. contenuto fuori dalla forma dichiarata</td><td><code>msg(turnoff,dispatch,...,lamp,42,N)</code></td>
+ <td><b>lo esegue</b>: senza <code>System -check</code> il contenuto non è confrontato con <code>turnoff(X)</code> (sezione 3)</td><td>uguale</td></tr>
+</table>
+<p>Nessuno di questi errori viene segnalato al mittente: un dispatch non ha risposta, quindi non ha nemmeno una risposta di errore. Il mittente può accorgersene solo
+osservando lo stato. Due dei casi meritano attenzione per quel che vedremo: il caso 5 (un contenuto sbagliato viene eseguito) è quello che <code>System -check</code> di Es08
+risolve al confine; il caso 4 mostra che lo stesso messaggio può avere effetti diversi a seconda del protocollo con cui arriva.</p>
+
+<p>Esecuzione, con il sistema attivo:</p>
+<pre>java callers.CallerEs01system                          menu; comandi giusti, poi errati
+java callers.CallerEs01system ws                       protocollo; comandi giusti, poi errati
+java callers.CallerEs01system coap giusti              solo i comandi giusti
+java callers.CallerEs01system tcp errati               solo i comandi errati
+java callers.CallerEs01system tcp giusti on off on     comandi giusti a scelta</pre>
+
+<h2>11. Il registro in pratica</h2>
+<p>Il registro <code>logs/app_es01system.log</code> (sezione 6) raccoglie le righe scritte dal modello e dall'infrastruttura.</p>
+<p>Dopo una esecuzione di <code>CallerEs01system tcp</code> (comandi giusti, poi errati), il registro contiene:</p>
+<pre>16:55:42 [qakcpuspool-2] INFO  lamp - actor lamp in state:off
+16:55:50 [qakcpuspool-2] INFO  lamp - actor lamp in state:on
+16:55:51 [qakcpuspool-2] INFO  lamp -      ActorBasicFsm |on:adds msg(turnon,dispatch,calleres01system,lamp,turnon(1),1) in msgQueueStore
+16:55:52 [qakcpuspool-1] INFO  lamp - actor lamp in state:off
+16:55:52 [qakcpuspool-1] INFO  lamp - actor lamp in state:on
+16:55:53 [qakcpuspool-1] INFO  lamp -      ActorBasicFsm |on:adds msg(blink,dispatch,calleres01system,lamp,blink(1),1) in msgQueueStore
+16:55:54 [qakcpuspool-2] INFO  lamp -      ActorBasicFsm |on:adds msg(turnon,request,calleres01system,lamp,turnon(1),3) in msgQueueStore
+16:56:02 [qakcpuspool-2] INFO  lamp - actor lamp in state:off</pre>
+<p>(senza la data, per brevità). Le righe <code>actor lamp in state:...</code> sono scritte dal modello; le righe <code>adds ... in msgQueueStore</code> dall'infrastruttura.</p>
+<p>Le righe dell'infrastruttura sono esattamente i messaggi <b>accantonati</b> (sezione 4 e casi 1 e 3 dei comandi errati, sezione 10): eventi che non cambiano lo stato osservabile e
+che quindi nessun osservatore vede. Si legge anche il passaggio rapido <code>on → off → on</code> alle 16:55:52, che un <code>GET</code> a intervalli perde. Il registro
+mostra ciò che l'interfaccia del servizio non mostra.</p>
+
+<h3>Scrivere nel registro dagli stati</h3>
+<p>Ogni attore ha un <code>logger</code> (della libreria <a href="https://www.slf4j.org/">SLF4J</a>, con nome uguale a quello dell'attore) e la funzione <code>clearlog</code>,
+che svuota un file di registro. Il modello li usa nei blocchi Kotlin degli stati:</p>
+<pre>State s0 initial {
+	[# clearlog("./logs/app_es01system.log") #]      //registro vuoto a ogni avvio
+}
+Goto off
+
+State off {
+	...
+	[# logger.info( "actor $name in state:${currentState.stateName}" ) #]
+}</pre>
+<p><code>clearlog</code> sta in uno stato eseguito una sola volta, <code>s0</code>: nello stato <code>off</code>, che si ripete a ogni <code>turnoff</code>, svuoterebbe il
+registro ogni volta. È per questo che il modello ha tre stati e non due: <code>s0</code> non riguarda la lampada ma il lavoro su di essa. <code>$name</code> è il nome
+dell'attore, <code>currentState.stateName</code> il nome dello stato in cui si trova.</p>
+<p>Il nome e il formato del file sono decisi da <code>src/main/resources/logback.xml</code> (appender <code>FILE</code>: <code>logs/app_es01system.log</code>, con <code>append</code> attivo: le righe si
+aggiungono a quelle delle esecuzioni precedenti, da cui l'utilità di <code>clearlog</code>). In un container il registro resta dentro il container, nella cartella <code>/es01system-1.0/logs</code>: per leggerlo da fuori si monta un volume
+(<code>docker run -v ...</code>).</p>
+
+<div class="nota"><b class="t">Logback e SLF4J</b>
+SLF4J è un'interfaccia standard per scrivere registri in Java e Kotlin (<code>logger.info</code>, <code>logger.warn</code>, ...); Logback ne è una realizzazione, configurata dal
+file <code>logback.xml</code>, che decide dove vanno le righe (file, console, servizi esterni) e con quale formato (<a href="https://logback.qos.ch/manual/configuration.html">manuale
+di Logback</a>).</div>
+
+<h2>12. Rilascio</h2>
+<p>Il <code>Dockerfile</code> del progetto costruisce l'immagine del Context a partire da <code>gradlew distTar</code>:
+<code>docker build -t es01system:1.0 .</code>, poi <code>docker run -d -p 8020:8020 -p 8020:8020/udp es01system:1.0</code>.</p>
+
+<script>
+(function(){
+  var span = document.getElementById("livestate");
+  if( location.protocol.indexOf("http") !== 0 ){
+    span.textContent = "non disponibile: la scheda è aperta come file, non servita dal sistema.";
+    return;
+  }
+  /* osservazione via WebSocket (wsobserve): il Context invia lo stato a ogni updateResource */
+  try{
+    var ws = new WebSocket("ws://" + location.host + "/");
+    ws.onopen = function(){
+      ws.send("msg(wsobserve,dispatch,es01systempage,lamp,wsobserve(lampstate),1)");
+      span.textContent = "(collegato: in attesa di un cambiamento)";
+    };
+    ws.onmessage = function(e){
+      var m = /changed\((.*)\),\d+\)\s*$/.exec(e.data);
+      if( m ) span.textContent = m[1];
+    };
+    ws.onerror = function(){ span.textContent = "WebSocket non disponibile"; };
+  }catch(e){ span.textContent = "errore: " + e; }
+})();
+</script>
+</body>
+</html>

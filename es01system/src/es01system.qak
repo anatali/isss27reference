@@ -1,0 +1,49 @@
+/*
+ * ============================================================================
+ * Es01 - Un comando: la lampada
+ * ----------------------------------------------------------------------------
+ * Percorso base, livello 1: le interazioni elementari.
+ *
+ * DA FUORI: un servizio lamp accetta due comandi, turnon e turnoff, e non
+ *   risponde (dispatch: fire-and-forget). Il suo stato (lamp(on) | lamp(off))
+ *   e' osservabile: GET coap://localhost:8020/ctxes01/lamp.
+ *   /es01system.html e' la scheda dell'esempio (src/main/resources/qakpages).
+ *
+ * DA DENTRO: un automa a due stati. Un comando che arriva quando l'automa non
+ *   lo attende (turnon a lampada accesa) NON viene scartato: resta accantonato
+ *   (msgQueueStore) e sara' elaborato quando uno stato lo attendera'.
+ *
+ * REGISTRO: lo stato iniziale s0 svuota logs/app_es01system.log; ogni stato vi scrive una riga
+ *   (logger.info). Il registro raccoglie anche i messaggi accantonati, che l'infrastruttura annota.
+ *
+ * ModelFor Requirements: i requisiti diventano messaggi e reazioni.
+ * ============================================================================
+ */
+System es01system
+ModelFor Requirements: es01system
+
+Dispatch turnon  : turnon(X)    "accendi la lampada"
+Dispatch turnoff : turnoff(X)   "spegni la lampada" 
+  
+Context ctxes01 ip [host="localhost" port=8020]
+
+QActor lamp context ctxes01 {
+	State s0 initial {
+		[# clearlog("./logs/app_es01system.log") #]      //registro vuoto a ogni avvio (vedi logback.xml)
+	}
+	Goto off
+
+	State off {
+		println("lamp | spenta") color blue
+		updateResource [# "lamp(off)" #]
+		[# logger.info( "actor $name in state:${currentState.stateName}" ) #]
+	}
+	Transition t0 whenMsg turnon -> on
+
+	State on {
+		println("lamp | accesa") color green
+		updateResource [# "lamp(on)" #]
+		[# logger.info( "actor $name in state:${currentState.stateName}" ) #]
+	}
+	Transition t1 whenMsg turnoff -> off
+}
