@@ -1,4 +1,4 @@
-package es00;
+package es00system;
 
 import static org.junit.Assert.*;
 
@@ -21,7 +21,7 @@ import org.junit.Test;
  * Il test avvia il sistema nella stessa JVM (MainCtxes00Kt) e lo interroga come
  * farebbe un cliente qualsiasi: via HTTP (/info.json), sulla porta del Context.
  */
-public class Es00Test {
+public class Es00systemTest {
     static final String HOST = "localhost";
     static final int    PORT = 8010;
 
@@ -64,6 +64,6 @@ public class Es00Test {
 
     @Test
     public void laSchedaEServitaDalSistema() throws Exception {
-        assertTrue( get("/es00.html").contains("Es00") );
+        assertTrue( get("/es00system.html").contains("Es00") );
     }
 }

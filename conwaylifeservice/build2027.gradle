@@ -101,6 +101,13 @@ dependencies {
 }
 
 eclipse {
+    //[Claude, Dec 2026] natura e builder Xtext: senza di essi Eclipse non genera il codice dal .qak
+    //(un import come progetto Gradle crea un .project che ha solo le nature Java e Gradle;
+    // il .project non e' versionato, quindi va ricostruito a ogni import/refresh)
+    project {
+        natures 'org.eclipse.xtext.ui.shared.xtextNature'
+        buildCommand 'org.eclipse.xtext.ui.shared.xtextBuilder'
+    }
     classpath {
         file {
             whenMerged { classpath ->

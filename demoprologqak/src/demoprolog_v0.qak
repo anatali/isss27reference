@@ -7,7 +7,7 @@ QActor actorusingprolog context ctxfdemoprolog {
 	
 import "org.graalvm.polyglot.*"
 import "utils.FileUtils"
-
+ 
 	[# 
 	    
 	   var CurPlan = ""

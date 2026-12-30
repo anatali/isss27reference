@@ -32,7 +32,7 @@ progetto: <a href="https://github.com/anatali/isss27reference/tree/main/es00syst
  <li><b>come si chiama</b> e <b>di quali parti è fatto</b>: la pagina del sistema (<a href="/">/</a>) e la sua descrizione in JSON (<a href="/info.json">/info.json</a>);</li>
  <li>che <b>non accetta ancora alcun messaggio</b>: il suo contratto è vuoto.</li>
 </ul>
-<p>Questa stessa scheda è servita dal sistema (<code>/es00.html</code>).</p>
+<p>Questa stessa scheda è servita dal sistema (<code>/es00system.html</code>).</p>
 
 <div id="live">Descrizione letta ora dal sistema in esecuzione: <span id="liveinfo">(in attesa)</span></div>
 
@@ -86,15 +86,39 @@ bisognerebbe scegliere un server, una porta, un formato per descrivere il serviz
 </ul>
 
 <h2>7. Verifica</h2>
-<p>Dal modello si ricavano tre affermazioni verificabili da fuori. Il test <code>src/test/java/es00/Es00Test.java</code> le controlla, interrogando il sistema come
+<p>Dal modello si ricavano tre affermazioni verificabili da fuori. Il test <code>src/test/java/es00system/Es00systemTest.java</code> le controlla, interrogando il sistema come
 farebbe un cliente qualsiasi:</p>
 <table>
 <tr><th>affermazione ricavata dal modello</th><th>test</th></tr>
 <tr><td>esiste un nodo su <code>localhost:8010</code></td><td><code>ilNodoEsiste</code>: <code>GET /</code> restituisce una pagina</td></tr>
 <tr><td>il sistema si chiama <code>es00system</code> e contiene <code>hello</code> in <code>ctxes00</code></td><td><code>ilSistemaEQuelloDelModello</code>: <code>GET /info.json</code></td></tr>
-<tr><td>la scheda dell'esempio è servita dal sistema</td><td><code>laSchedaEServitaDalSistema</code>: <code>GET /es00.html</code></td></tr>
+<tr><td>la scheda dell'esempio è servita dal sistema</td><td><code>laSchedaEServitaDalSistema</code>: <code>GET /es00system.html</code></td></tr>
 </table>
 <p>Esecuzione: <code>gradlew run</code> (poi <a href="/">http://localhost:8010/</a>), oppure <code>gradlew test</code>, che avvia il sistema da sé.</p>
+
+<h2>8. Un cliente alieno: CallerEs00system</h2>
+<p><code>src/main/java/callers/CallerEs00system.java</code> (<a href="https://github.com/anatali/isss27reference/blob/main/es00system/src/main/java/callers/CallerEs00system.java">sorgente</a>)
+è un programma Java che non sa nulla di qak. Fa ciò che si può fare con un sistema dal contratto vuoto: verifica che esiste, con il protocollo scelto, attraverso
+l'astrazione <code>Interaction</code> di <code>unibo.basicomm23</code> (connessioni create da <code>ConnectionFactory</code>).</p>
+<table>
+<tr><th>protocollo</th><th>che cosa fa</th><th>che cosa mostra</th></tr>
+<tr><td>TCP</td><td>si collega a <code>localhost:8010</code>; invia la domanda <code>ping</code>, non prevista dal contratto</td>
+ <td>il nodo esiste; la domanda resta senza risposta e scade il tempo: <code>hello</code> la accantona, perché nessuno stato la attende</td></tr>
+<tr><td>WebSocket</td><td>si collega a <code>ws://localhost:8010/</code>; invia la richiesta di sistema <code>msg(info,request,calleres00system,context,info,N)</code>; poi <code>ping</code></td>
+ <td>la descrizione JSON del sistema, la stessa di <code>/info.json</code>. Non è un <code>msg(...)</code>: arriva agli osservatori della connessione, non come esito di <code>request</code></td></tr>
+<tr><td>CoAP</td><td>GET della risorsa <code>coap://localhost:8010/ctxes00/hello</code>; poi <code>ping</code> come PUT</td>
+ <td>risposta 2.05 con lo stato iniziale dell'attore. CoAP usa UDP, senza connessione: l'esistenza si vede solo dalla risposta.
+ Per il <code>ping</code> il Context crea un attore di appoggio (<code>caoproute&lt;N&gt;</code>) che consegna la domanda a <code>hello</code> come mittente e ne attende
+ la risposta: scade il tempo del cliente, l'attore di appoggio resta in attesa</td></tr>
+<tr><td>MQTT</td><td>nulla</td>
+ <td>il Context non è collegato a un broker: nel modello mancano <code>mqttBroker</code> e <code>+mqtt</code></td></tr>
+</table>
+<p>Esecuzione, con il sistema attivo: <code>java callers.CallerEs00system</code> (menu) oppure <code>java callers.CallerEs00system tcp|ws|coap|mqtt</code>.</p>
+
+<div class="nota"><b class="t">Interaction</b>
+È l'interfaccia di <code>unibo.basicomm23</code> che rende uguale per tutti i protocolli il modo di interagire: <code>forward</code> per un comando, <code>request</code>
+(anche con un tempo massimo di attesa) per una domanda, <code>reply</code> e <code>receive</code> per chi risponde, <code>close</code>. Il GET di CoAP e l'osservazione via WebSocket
+non rientrano in queste operazioni e usano il supporto specifico (<code>CoapConnection</code>, <code>IObservable</code>).</div>
 
 <script>
 (function(){
