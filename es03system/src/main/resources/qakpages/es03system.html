@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Es03 – Notizie per chi è interessato: il termometro</title>
+<style>
+ body{font-family:Georgia,"Times New Roman",serif;max-width:56em;margin:2em auto;padding:0 1.2em;color:#111;background:#fff;line-height:1.5}
+ h1{font-size:1.45em;border-bottom:2px solid #333;padding-bottom:.2em}
+ h2{font-size:1.15em;margin-top:2em;border-bottom:1px solid #999}
+ h3{font-size:1.02em;margin:1.4em 0 .4em}
+ code,pre{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+ pre{background:#f6f6f6;border:1px solid #ccc;padding:.6em .8em;overflow-x:auto;line-height:1.3}
+ table{border-collapse:collapse;margin:.8em 0;font-size:.92em;width:100%}
+ th,td{border:1px solid #999;padding:.3em .5em;vertical-align:top;text-align:left}
+ th{background:#eee}
+ .nota{border-left:4px solid #557;background:#f3f4f9;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .nota b.t{display:block;margin-bottom:.2em}
+ .fis{border-left:4px solid #7a6a3a;background:#faf7ee;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .fis b.t{display:block;margin-bottom:.2em}
+ .meta{font-size:.9em;color:#444}
+ figure{margin:1em 0;text-align:center}
+ figure img{max-width:100%;border:1px solid #ccc}
+ figcaption{font-size:.88em;color:#333}
+ #live{border:1px solid #bbb;padding:.5em .9em;font-size:.92em}
+</style>
+</head>
+<body>
+<h1>Es03 – Notizie per chi è interessato: il termometro</h1>
+<p class="meta">Il sistema qak attraverso esempi · percorso base · livello 1: le interazioni elementari<br>
+Modello: <a href="https://github.com/anatali/isss27reference/blob/main/es03system/src/es03system.qak">es03system/src/es03system.qak</a>
+(collegamento al ramo <code>main</code>: dopo il push va sostituito con il permalink al commit) ·
+progetto: <a href="https://github.com/anatali/isss27reference/tree/main/es03system">isss27reference/es03system</a> ·
+esempio precedente: <a href="https://github.com/anatali/isss27reference/tree/main/es02system">es02system</a></p>
+
+<h2>1. Da fuori</h2>
+<p>Un termometro diffonde una lettura ogni 400 ms. Non la manda a qualcuno: la rende disponibile, e la riceve chiunque sia interessato, senza che il termometro sappia
+chi è, né quanti sono. È il terzo modo di interagire del percorso: dopo il <b>comando</b> (Es01, a un destinatario, senza risposta) e la <b>domanda</b> (Es02, a un
+destinatario, con risposta), la <b>notizia</b>: a nessun destinatario in particolare, senza risposta.</p>
+<table>
+<tr><th></th><th>che cosa</th><th>come si osserva da fuori</th></tr>
+<tr><td>notizia</td><td><code>msg(temperature,event,thermometer,none,temperature(T,N),M)</code>: la lettura numero <code>N</code>, <code>T</code> gradi Celsius</td>
+ <td>dal broker MQTT <code>localhost:1883</code>, iscrivendosi al topic <code>es03events_out</code></td></tr>
+<tr><td>flusso interno</td><td><code>mean(M,K)</code>: la media delle prime <code>K</code> letture, ogni 5 letture</td><td>non si osserva: resta nel Context (sezione 4)</td></tr>
+<tr><td>stato</td><td><code>stats(K,Media,Min,Max)</code> dell'accumulatore</td><td>CoAP <code>coap://localhost:8040/ctxes03/accumulator</code> (GET o observe);
+ WebSocket <code>ws://localhost:8040/</code> con <code>wsobserve</code></td></tr>
+</table>
+
+<div id="live">Lo stato dell'accumulatore, osservato ora da questa pagina (WebSocket): <span id="livestate">(in attesa)</span></div>
+
+<p>La pagina riesce a osservare lo stato, ma non le notizie: un Context qak non invia eventi ai clienti alieni collegati con TCP o WebSocket; fuori dal sistema gli
+eventi viaggiano solo attraverso il broker.</p>
+
+<div class="nota"><b class="t">Event</b>
+Un <code>Event</code> è un messaggio senza destinatario: nel messaggio il campo del destinatario vale <code>none</code>. Chi lo emette non attende nulla e non sa chi lo
+riceverà; chi lo vuole ricevere dichiara nel proprio automa che lo attende (<code>whenEvent</code>). È lo schema <i>publish/subscribe</i>: chi produce un'informazione e chi la
+usa non si conoscono.</div>
+
+<div class="nota"><b class="t">Broker MQTT, topic</b>
+MQTT (<a href="https://mqtt.org/">mqtt.org</a>) è un protocollo publish/subscribe: i clienti non si collegano fra loro ma a un intermediario, il <i>broker</i>. Un cliente
+<i>pubblica</i> un messaggio su un <i>topic</i> (un nome, ad esempio <code>es03events_out</code>); il broker lo consegna a tutti i clienti che si sono <i>iscritti</i> a quel
+topic. Chi pubblica e chi riceve conoscono solo il broker e il nome del topic. Il broker usato qui è <a href="https://mosquitto.org/">Eclipse Mosquitto</a>.</div>
+
+<h2>2. Da dentro</h2>
+<pre>System es03system
+ModelFor Requirements: es03system
+mqttBroker "localhost" : 1883 eventTopic "es03events"
+
+Event temperature : temperature(T,N)  "N-esima lettura del termometro: T gradi Celsius"
+Event mean        : mean(M,K)         "media M delle prime K letture (flusso dell'accumulatore)"
+
+Context ctxes03 ip [host="localhost" port=8040]
+	env [ MQTTBROKER = "localhost" "host del broker MQTT; con docker compose: broker" ]
+
+/*
+ * thermometer - il PRODUTTORE delle notizie: ogni 400 ms legge una temperatura (simulata) e la diffonde
+ *   a chi e' interessato, senza sapere chi e'.
+ * qak: variabile dell'attore ([# var N = 0 #]), clearlog nello stato iniziale, transizione a tempo
+ *   (whenTime) che fa da ritmo, emit (attori del Context, altri Context, broker MQTT), registro (logger.info).
+ */
+QActor thermometer context ctxes03 {
+	[# var N = 0 #]                                         //numero progressivo della lettura
+	State s0 initial {
+		[# clearlog("./logs/app_es03system.log") #]          //registro vuoto a ogni avvio (vedi logback.xml)
+	}
+	Goto work
+
+	State work {
+		[# N = N + 1
+		   val T = Math.round( (20.0 + 1.5*Math.sin(System.currentTimeMillis()/5000.0)) * 10 ) / 10.0 #]
+		emit temperature : temperature($T,$N)
+		[# logger.info( "actor $name | emit temperature($T,$N)" ) #]
+		println("thermometer | temperature($T,$N)") color magenta
+	}
+	Transition t0 whenTime 400 -&gt; work                      //la prossima lettura fra 400 ms
+}
+
+/*
+ * accumulator - un osservatore SEMPRE PRONTO che trasforma le notizie in uno STATO: conta le letture e ne
+ *   calcola media, minimo e massimo; ogni 5 letture diffonde la media a chi si e' iscritto.
+ * qak: whenEvent (selezione), onMsg + payloadArg (acquisizione del contenuto), updateResource (stato
+ *   osservabile con CoAP e WebSocket), if [# ... #] { } nello stato, emitlocalstream (solo agli iscritti).
+ */
+QActor accumulator context ctxes03 {
+	[# var K = 0; var Sum = 0.0; var Min = 0.0; var Max = 0.0 #]
+	State s0 initial {
+		updateResource [# "stats(0,0,0,0)" #]
+	}
+	Goto idle
+
+	State idle { }
+	Transition t0 whenEvent temperature -&gt; accumulate
+
+	State accumulate {
+		onMsg( temperature : temperature(T,N) ) {
+			[# val T = payloadArg(0).toDouble()
+			   K = K + 1;  Sum = Sum + T
+			   if( K == 1 ){ Min = T; Max = T } else { Min = minOf(Min,T); Max = maxOf(Max,T) }
+			   val Mean = Math.round( Sum / K * 100 ) / 100.0 #]
+			updateResource [# "stats($K,$Mean,$Min,$Max)" #]
+			[# logger.info( "actor $name | temperature($T,${payloadArg(1)}) -&gt; stats($K,$Mean,$Min,$Max)" ) #]
+			if [# K % 5 == 0 #] {
+				emitlocalstream mean : mean($Mean,$K)
+				[# logger.info( "actor $name | emitlocalstream mean($Mean,$K)" ) #]
+			}
+		}
+	}
+	Goto idle
+}
+
+/*
+ * display - un osservatore SEMPRE PRONTO che mostra ogni lettura e, iscritto all'accumulatore, ogni media.
+ * qak: subscribeTo (iscrizione al flusso di un attore), una transizione con due whenEvent verso lo stesso
+ *   stato, due onMsg nello stesso stato (ciascuno si esegue solo per il proprio messaggio).
+ */
+QActor display context ctxes03 {
+	State s0 initial {
+		subscribeTo accumulator for mean                    //iscrizione al flusso dell'accumulatore
+	}
+	Goto idle
+
+	State idle { }
+	Transition t0 whenEvent temperature -&gt; show
+	              whenEvent mean        -&gt; show
+
+	State show {
+		onMsg( temperature : temperature(T,N) ) {
+			[# val T = payloadArg(0);  val N = payloadArg(1) #]
+			[# logger.info( "actor $name | temperature($T,$N)" ) #]
+			println("display | lettura $N: $T C") color green
+		}
+		onMsg( mean : mean(M,K) ) {
+			[# val M = payloadArg(0);  val K = payloadArg(1) #]
+			[# logger.info( "actor $name | mean($M,$K)" ) #]
+			println("display | media delle prime $K letture: $M C") color blue
+		}
+	}
+	Goto idle
+}
+
+/*
+ * slowobs - un osservatore LENTO PERCHE' SI RIPOSA: dopo ogni lettura passa 1.5 s in uno stato che non
+ *   attende temperature. Le letture che arrivano intanto sono scartate: ne riceve circa una su quattro.
+ * qak: uno stato senza transizioni per l'evento (rest), whenTime come unica uscita; la regola
+ *   dell'infrastruttura: un evento non atteso si scarta (un comando o una domanda si accantonerebbero).
+ */
+QActor slowobs context ctxes03 {
+	State s0 initial { }
+	Goto idle
+
+	State idle { }
+	Transition t0 whenEvent temperature -&gt; handle
+
+	State handle {
+		onMsg( temperature : temperature(T,N) ) {
+			[# logger.info( "actor $name | temperature(${payloadArg(0)},${payloadArg(1)})" ) #]
+		}
+	}
+	Goto rest
+
+	State rest { }                                          //riposo: nessuna transizione per temperature
+	Transition t0 whenTime 1500 -&gt; idle
+}
+
+/*
+ * laggard - un osservatore LENTO PERCHE' OGNI LETTURA GLI COSTA TEMPO: torna subito ad attendere, ma
+ *   elabora una lettura ogni 1.5 s. Non ne perde nessuna: restano nella sua coda (mailbox), che cresce.
+ *   Nello stesso Context, quando la coda e' piena, rallenta il termometro e tutti gli altri (scheda, sez. 6).
+ * qak: delay dentro onMsg (un'azione lunga), la mailbox dell'attore e la sua capacita'.
+ */
+QActor laggard context ctxes03 {
+	State s0 initial { }
+	Goto idle 
+
+	State idle { }
+	Transition t0 whenEvent temperature -&gt; handle
+
+	State handle {
+		onMsg( temperature : temperature(T,N) ) {
+			delay 1500                                      //ogni lettura costa 1.5 s
+			[# logger.info( "actor $name | temperature(${payloadArg(0)},${payloadArg(1)})" ) #]
+		}
+	}
+	Goto idle
+}</pre>
+<p>Le figure prodotte dal modello: <a href="https://github.com/anatali/isss27reference/blob/main/es03system/src/main/resources/es03system_arch.svg">architettura</a>
+(con la tabella degli eventi: chi li emette, chi li percepisce) ·
+<a href="https://github.com/anatali/isss27reference/tree/main/es03system/src/main/resources/es03system_states">automi degli attori</a> ·
+<a href="https://github.com/anatali/isss27reference/blob/main/es03system/src/main/resources/es03system_seq.svg">sequenza</a>.</p>
+<table>
+<tr><th>frase</th><th>significato</th></tr>
+<tr><td><code>mqttBroker "localhost" : 1883 eventTopic "es03events"</code></td><td>il sistema usa un broker MQTT: ogni attore vi si collega; gli eventi dall'esterno arrivano su
+ <code>es03events</code>, quelli emessi verso l'esterno partono su <code>es03events_out</code> (sezione 5)</td></tr>
+<tr><td><code>Event temperature : temperature(T,N)</code>, <code>Event mean : mean(M,K)</code></td><td>le notizie del sistema, con la forma del loro contenuto</td></tr>
+<tr><td><code>env [ MQTTBROKER = "localhost" ... ]</code></td><td>la variabile d'ambiente del nodo che, se definita, sostituisce l'host del broker (con docker compose vale
+ <code>broker</code>, sezione 5)</td></tr>
+<tr><td><code>[# var N = 0 #]</code></td><td>una variabile dell'attore, fuori dagli stati: conserva il numero dell'ultima lettura fra uno stato e l'altro</td></tr>
+<tr><td><code>Transition t0 whenTime 400 -&gt; work</code></td><td>una transizione a tempo: dopo 400 ms senza altri messaggi attesi, l'automa passa a <code>work</code>; qui torna nello stesso
+ stato, quindi è il ritmo delle letture</td></tr>
+<tr><td><code>emit temperature : temperature($T,$N)</code></td><td>diffonde la lettura a tutti (sezione 4)</td></tr>
+<tr><td><code>Transition t0 whenEvent temperature -&gt; ...</code></td><td>la <b>selezione</b>: lo stato attende l'evento <code>temperature</code>, riconosciuto dal solo identificatore</td></tr>
+<tr><td><code>onMsg( temperature : temperature(T,N) ) { ... }</code></td><td>l'<b>acquisizione</b> del contenuto, come in Es02: <code>payloadArg(0)</code> è <code>T</code>,
+ <code>payloadArg(1)</code> è <code>N</code></td></tr>
+<tr><td><code>updateResource [# "stats(...)" #]</code></td><td>aggiorna lo stato osservabile dell'accumulatore (sezione 3)</td></tr>
+<tr><td><code>if [# K % 5 == 0 #] { emitlocalstream mean : mean($Mean,$K) }</code></td><td>ogni 5 letture l'accumulatore diffonde la media, ma solo a chi si è iscritto</td></tr>
+<tr><td><code>subscribeTo accumulator for mean</code></td><td><code>display</code> si iscrive al flusso dell'accumulatore</td></tr>
+<tr><td><code>State rest { }</code> con <code>Transition t0 whenTime 1500 -&gt; idle</code></td><td>il riposo di <code>slowobs</code>: per 1,5 s l'automa non attende <code>temperature</code></td></tr>
+<tr><td><code>delay 1500</code> in <code>laggard</code></td><td>ogni lettura costa 1,5 s di lavoro, ma l'automa torna subito ad attenderne un'altra</td></tr>
+</table>
+
+<h2>3. Perché gli eventi: non basta updateResource?</h2>
+<p>In Es01 la lampada rendeva osservabile il proprio stato con <code>updateResource</code>, e chiunque poteva seguirlo. Il termometro potrebbe fare lo stesso: aggiornare
+la propria risorsa con l'ultima lettura. Perché allora un altro meccanismo? Perché <code>updateResource</code> e <code>emit</code> diffondono due cose diverse: uno
+<b>stato</b> e una <b>notizia</b>.</p>
+<table>
+<tr><th></th><th><code>updateResource</code>: lo stato</th><th><code>emit</code>: la notizia</th></tr>
+<tr><td>che cosa diffonde</td><td>il valore attuale della risorsa dell'attore; il valore nuovo sostituisce il precedente</td><td>un messaggio, con un identificatore dichiarato nel modello
+ (<code>Event temperature</code>); ogni notizia è un fatto distinto</td></tr>
+<tr><td>quanti</td><td>una risorsa per attore</td><td>quanti tipi di evento servono, da qualunque attore</td></tr>
+<tr><td>chi osserva</td><td>clienti alieni, con CoAP o WebSocket; un attore solo con <code>observeResource</code>, che trasforma le notifiche CoAP in messaggi</td>
+ <td>gli attori del sistema, direttamente nel loro automa (<code>whenEvent</code>); i clienti alieni attraverso il broker</td></tr>
+<tr><td>che cosa vede chi arriva tardi</td><td>l'ultimo valore: lo stato c'è sempre, anche per chi non c'era</td><td>niente: le notizie passate sono perse</td></tr>
+<tr><td>che cosa vede chi è lento</td><td>un valore recente; i valori intermedi possono mancare (le notifiche CoAP di un osservatore lento possono essere accorpate,
+ <a href="https://www.rfc-editor.org/rfc/rfc7641#section-4.5">RFC 7641, 4.5</a>)</td><td>dipende da come è fatto il suo automa (sezione 6)</td></tr>
+<tr><td>adatto per</td><td>«com'è adesso»: lo stato della lampada, le statistiche dell'accumulatore</td><td>«è successo questo»: una lettura, un allarme, un passaggio</td></tr>
+</table>
+<p>Il modello usa entrambi, ciascuno per ciò che gli spetta: il termometro emette le letture, l'accumulatore ne fa uno stato (<code>stats</code>) e lo rende osservabile.
+Una domanda per capire quale serve: a chi arriva tardi interessa che cosa è successo, o com'è adesso?</p>
+
+<div class="fis"><b class="t">Una connessione con la fisica: il livello e le gocce</b>
+Si pensi a una vasca in cui cade dell'acqua a gocce. Il <b>livello</b> dell'acqua è uno stato: si può leggere in qualunque momento, chi lo legge tardi vede il livello di
+adesso, e due letture vicine danno quasi lo stesso valore. Le <b>gocce</b> sono eventi: ognuna cade in un istante preciso, e chi in quell'istante non guardava non la vedrà
+più; ne resta solo l'effetto sul livello. <code>updateResource</code> pubblica il livello; <code>emit</code> pubblica le gocce. L'accumulatore fa quello che fa la vasca:
+integra le gocce in un livello. Dal livello non si ricostruiscono le singole gocce (lo stato perde l'informazione sugli istanti); dalle gocce, invece, il livello si
+ottiene sommando.</div>
+
+<h2>4. Tre modi di emettere</h2>
+<p>qak offre tre primitive per emettere un evento. Differiscono per <b>chi lo riceve</b>.</p>
+<table>
+<tr><th>primitiva</th><th>chi riceve</th><th>altri Context del sistema</th><th>broker MQTT</th><th>in questo esempio</th></tr>
+<tr><td><code>emit</code></td><td>tutti gli attori del Context, tranne chi emette</td><td>sì (esempi più avanti, con più Context)</td><td>sì, se il modello dichiara <code>mqttBroker</code>: sul topic
+ <code>&lt;eventTopic&gt;_out</code></td><td><code>thermometer</code>: le letture</td></tr>
+<tr><td><code>emitlocal</code></td><td>tutti gli attori del Context, tranne chi emette</td><td>no</td><td>no</td><td>non usata</td></tr>
+<tr><td><code>emitlocalstream</code></td><td>solo gli attori che si sono iscritti all'emittente con <code>subscribeTo</code></td><td>no</td><td>no</td>
+ <td><code>accumulator</code>: le medie, a <code>display</code></td></tr>
+</table>
+<p>Il test 1 (sezione 12) lo verifica: dal broker arrivano tutte le letture e nessuna media, anche se durante l'osservazione l'accumulatore ne ha emesse. A
+<code>slowobs</code> e <code>laggard</code> le medie non arrivano: non si sono iscritti, e il loro automa non le prevede.</p>
+<p>Quale scegliere è una decisione sull'<b>ambito</b> della notizia. <code>emit</code> la rende pubblica, anche fuori dal sistema: è parte dell'interfaccia. <code>emitlocal</code>
+la tiene dentro il nodo: è un dettaglio dell'organizzazione interna. <code>emitlocalstream</code> la riserva a chi l'ha chiesta esplicitamente: è lo schema
+<i>observer</i> fra attori dello stesso Context, in cui l'emittente tiene l'elenco dei propri iscritti.</p>
+<p>Per completezza: <code>publish "topic" -m evento : contenuto</code> pubblica un evento su un topic MQTT scelto dal modello, senza passare per gli attori del Context.</p>
+
+<div class="nota"><b class="t">subscribeTo ... for mean</b>
+La frase indica l'evento a cui ci si iscrive, ma il codice generato (<code>subscribeToLocalActor("accumulator")</code>) iscrive l'attore a <i>tutto</i> il flusso
+dell'accumulatore: la clausola <code>for</code> documenta l'intenzione, non filtra. Qui l'accumulatore ha un solo flusso, quindi non fa differenza.</div>
+
+<h2>5. Il broker MQTT, con mosquitto in Docker</h2>
+<p>La frase <code>mqttBroker "localhost" : 1883 eventTopic "es03events"</code> collega il sistema a un broker. All'avvio <b>ogni attore</b> apre la propria connessione
+al broker e si iscrive a due topic: <code>unibo/qak/&lt;nome&gt;</code> (i messaggi indirizzati a lui) ed <code>es03events</code> (gli eventi dall'esterno). Le due
+direzioni usano topic diversi:</p>
+<table>
+<tr><th>direzione</th><th>topic</th><th>chi pubblica</th><th>chi riceve</th></tr>
+<tr><td>dal sistema verso l'esterno</td><td><code>es03events_out</code></td><td>il Context, a ogni <code>emit</code></td><td>i clienti iscritti, ad esempio
+ <code>CallerEs03system mqtt</code></td></tr>
+<tr><td>dall'esterno verso il sistema</td><td><code>es03events</code></td><td>un cliente qualsiasi</td><td>tutti gli attori del Context</td></tr>
+</table>
+<p>Il suffisso <code>_out</code> evita che gli attori ricevano due volte gli eventi emessi nel loro Context: una volta direttamente, una volta dal broker.</p>
+<p>Il broker si avvia con Docker. Il progetto contiene <code>docker-compose.yml</code>, con due servizi: <code>broker</code> (l'immagine ufficiale
+<a href="https://hub.docker.com/_/eclipse-mosquitto">eclipse-mosquitto:2</a>) ed <code>es03system</code> (il Context). Per lavorare sulla propria macchina basta il primo:</p>
+<pre>docker compose up -d broker          avvia solo il broker (localhost:1883)
+gradlew run                          il sistema, sulla macchina
+gradlew test                         i test (sezione 12)
+docker compose down                  ferma e rimuove i contenitori</pre>
+<p>Mosquitto 2, senza configurazione, accetta solo clienti dello stesso contenitore. Il file <code>mosquitto/config/mosquitto.conf</code> lo fa ascoltare su tutte le
+interfacce e accettare clienti senza credenziali (<code>listener 1883</code>, <code>allow_anonymous true</code>,
+<a href="https://mosquitto.org/man/mosquitto-conf-5.html">mosquitto.conf</a>): va bene per lo sviluppo, non oltre (sezione 7).</p>
+<p>Senza broker il sistema funziona ugualmente al suo interno: gli attori si scambiano gli eventi nel Context, e il termometro segnala a ogni <code>emit</code> che non
+riesce a pubblicare. Le notizie, però, non escono.</p>
+
+<div class="nota"><b class="t">Docker: immagine, contenitore, compose</b>
+Un'<i>immagine</i> Docker è un pacchetto con un programma e tutto ciò che gli serve per funzionare (qui: mosquitto; oppure Java e il Context). Un <i>contenitore</i> è
+un'immagine in esecuzione, isolata dal resto della macchina; <code>-p 1883:1883</code> rende raggiungibile dalla macchina la sua porta 1883. <i>Docker Compose</i>
+(<a href="https://docs.docker.com/compose/">documentazione</a>) descrive in un file più contenitori che lavorano insieme e li avvia con un comando. Compose li mette in
+una rete in cui ognuno è raggiungibile con il nome del suo servizio: dal contenitore del Context il broker è <code>broker:1883</code>, non <code>localhost:1883</code>, perché
+dentro un contenitore <code>localhost</code> è il contenitore stesso. Per questo compose imposta <code>MQTTBROKER=broker</code>, la variabile dichiarata nel modello.</div>
+
+<h2>6. Un osservatore lento: quante letture perde?</h2>
+<p>Dipende da <b>come</b> è lento. Il modello ha due osservatori lenti, che con il termometro (una lettura ogni 400 ms) si comportano in modo opposto.</p>
+<table>
+<tr><th></th><th><code>slowobs</code>: si riposa</th><th><code>laggard</code>: lavora lentamente</th></tr>
+<tr><td>automa</td><td><code>idle</code> → <code>handle</code> → <code>rest</code> (1,5 s, senza transizioni per <code>temperature</code>) → <code>idle</code></td>
+ <td><code>idle</code> → <code>handle</code> (<code>delay 1500</code>) → <code>idle</code></td></tr>
+<tr><td>una lettura che arriva mentre è occupato</td><td>arriva in uno stato che non la attende: <b>scartata</b></td><td>resta nella coda dell'attore e sarà elaborata quando torna in
+ <code>idle</code></td></tr>
+<tr><td>effetto</td><td><b>perde</b> letture: ne riceve circa una ogni quattro, sempre recenti</td><td><b>non perde</b> letture, ma <b>resta indietro</b>, sempre di più</td></tr>
+<tr><td>una prova (test 4 e 5)</td><td>4 letture ricevute su 16 emesse: 1, 6, 10, 14</td><td>ritardo di 13 letture, dopo altri 3 s di 18</td></tr>
+</table>
+<p>È la regola già incontrata in Es01, rovesciata. Un <b>comando</b> che arriva quando l'automa non lo attende viene accantonato, perché perderlo cambierebbe il
+comportamento del sistema. Un <b>evento</b> che arriva quando l'automa non lo attende viene scartato, perché una notizia vale nel momento in cui arriva: una lettura
+vecchia ha poco valore, e la prossima arriverà comunque. <code>delay</code> è diverso: l'automa è nello stato che attende l'evento, e sta solo eseguendo un'azione lunga;
+i messaggi che arrivano intanto restano nella coda dell'attore (la sua <i>mailbox</i>), e nessuno viene scartato.</p>
+<p>Nessuno dei due comportamenti è sbagliato in sé: chi mostra la temperatura su un display vuole l'ultima lettura (meglio perdere che restare indietro); chi registra le
+letture per una statistica le vuole tutte (meglio restare indietro che perdere), purché in media riesca a tenere il passo. È una decisione di analisi, e il modello la
+rende visibile: un riposo senza transizioni, o un'azione lunga.</p>
+
+<div class="fis"><b class="t">Una connessione con la fisica: lo stroboscopio e la vasca</b>
+<code>slowobs</code> si comporta come uno <b>stroboscopio</b>: guarda la grandezza a intervalli (circa ogni 1,6 s) e di ciò che accade fra uno sguardo e l'altro non sa nulla.
+Qui la temperatura cambia lentamente e le letture campionate bastano a seguirla; se cambiasse più in fretta dell'intervallo di campionamento, le letture raccolte
+darebbero un'immagine falsa del fenomeno, come la ruota di un'auto che in un film sembra girare all'indietro (<i>aliasing</i>).<br>
+<code>laggard</code> si comporta come una <b>vasca</b> con un rubinetto e uno scarico. Le letture entrano con una portata λ = 1/0,4 s = 2,5 al secondo ed escono con una
+portata μ = 1/1,5 s ≈ 0,67 al secondo. Il contenuto della vasca (la coda) cresce di λ − μ ≈ 1,8 letture al secondo, come il livello di una vasca in cui entra più acqua di
+quanta ne esca: è un bilancio, ciò che entra meno ciò che esce. Se μ ≥ λ la coda resta limitata; se μ &lt; λ cresce senza fine. Il ritardo misurato dal test (da 13 a 18
+in 3 s, circa 1,7 al secondo) è proprio questa pendenza.</div>
+
+<p>La vasca, però, non è infinita. La coda di un attore qak a stati ha una capacità di 400 messaggi; quando è piena, chi invia resta in attesa che si liberi un posto. Con
+<code>laggard</code> la coda si riempie in circa 400 / 1,8 ≈ 220 s, poco meno di 4 minuti: da quel momento <code>emit</code> si blocca e <b>il termometro rallenta</b> al ritmo
+dell'osservatore più lento. Il disaccoppiamento promesso dagli eventi («il termometro non sa chi lo ascolta») vale solo finché nessun osservatore resta indietro
+troppo a lungo: un osservatore lento <b>dello stesso Context</b> finisce per frenare chi produce (in inglese <i>back-pressure</i>). Per gli osservatori
+altrove, si veda più sotto «Dove nasce il problema».</p>
+<p>Una prova (il sistema lasciato in esecuzione per quasi 5 minuti, contando nel registro le letture emesse ogni 10 s):</p>
+<table>
+<tr><th>intervallo dall'avvio</th><th>letture emesse ogni 10 s</th><th>che cosa succede</th></tr>
+<tr><td>da 0 a circa 220 s</td><td>25 (una ogni 400 ms)</td><td>la coda di <code>laggard</code> cresce di circa 1,8 letture al secondo</td></tr>
+<tr><td>da circa 220 s</td><td>6 o 7 (una ogni 1,5 s)</td><td>la coda di <code>laggard</code> è piena (lettura 593 emessa, 192 elaborata: 401 in attesa); il termometro, e con lui tutti gli altri
+ osservatori, va al ritmo di <code>laggard</code></td></tr>
+</table>
+<p>Il tempo misurato coincide con quello previsto dal bilancio della vasca. Il problema è rimandato (sezione 8); qui interessa che sia prevedibile dal modello.</p>
+
+
+<div class="nota"><b class="t">Mailbox</b>
+Ogni attore qak ha una coda di messaggi in ingresso, la <i>mailbox</i> (in Kotlin un <a href="https://kotlinlang.org/docs/channels.html">Channel</a> con capacità 400 negli attori a stati). Chi
+invia un messaggio lo mette nella coda e prosegue; l'attore li preleva uno alla volta, nell'ordine di arrivo, quando ha finito di elaborare il precedente. Se la coda è
+piena, chi invia attende.</div>
+
+<h3>Dove nasce il problema</h3>
+<p>Il rallentamento misurato è un'<b>interferenza interna</b>: <code>laggard</code> e il termometro sono nello stesso Context, cioè nello stesso processo (la stessa JVM),
+e <code>emit</code> mette la lettura direttamente nella coda di ogni attore del Context. Quando una di quelle code è piena, <code>emit</code> attende. Altrove le cose
+vanno diversamente.</p>
+<table>
+<tr><th>dov'è l'osservatore lento</th><th>che cosa succede</th><th>come lo so</th></tr>
+<tr><td>nello stesso Context</td><td>la sua coda si riempie (400 messaggi), poi <code>emit</code> attende: il termometro, e con lui tutti gli altri osservatori, va al suo ritmo</td>
+ <td>misurato (tabella sopra)</td></tr>
+<tr><td>fuori dal sistema, attraverso il broker</td><td>nessun rallentamento: il termometro consegna la lettura al broker, che la conserva per ciascun cliente iscritto. Ma la coda
+ del broker per un cliente è limitata (in mosquitto <code>max_queued_messages</code>, predefinito 1000): oltre, le letture per quel cliente sono <b>scartate</b>. Il broker
+ trasforma un osservatore che resta indietro in uno che perde letture; e tiene le più vecchie, scartando le nuove</td>
+ <td>misurato con mosquitto: 3000 messaggi pubblicati in 0,2 s per un cliente che non li leggeva; il cliente ne ha ricevuti 1000, i primi
+ (<a href="https://mosquitto.org/man/mosquitto-conf-5.html">mosquitto.conf</a>)</td></tr>
+<tr><td>in un altro Context</td><td>l'evento viaggia su una connessione TCP fra i due Context. Nel Context che riceve, chi legge la connessione consegna l'evento agli attori e,
+ se la coda dell'osservatore lento è piena, attende; intanto smette di leggere la connessione. Si riempiono allora i buffer di TCP e la coda dell'attore che, nel Context del
+ termometro, scrive sulla connessione; da ultimo attende anche <code>emit</code>. Il rallentamento arriva molto più tardi (i buffer di TCP contengono migliaia di letture),
+ ma arriva; e nel frattempo si fermano anche gli altri messaggi che viaggiano su quella connessione</td>
+ <td>dal codice del runtime (<code>ContextMsgHandler.elabEvent</code>, <code>NodeProxy</code>); da verificare con un esempio con più Context</td></tr>
+</table>
+<p>Il disaccoppiamento del produttore, quindi, non dipende solo dalla primitiva usata, ma da <b>dove passa</b> la notizia: un intermediario che ha una coda propria per
+ogni destinatario, e la libertà di scartare (il broker), protegge il produttore; una consegna diretta, attore per attore (dentro il Context, e in parte fra Context), no.</p>
+
+<div class="nota"><b class="t">Buffer di TCP</b>
+Una connessione TCP ha, ai due capi, delle aree di memoria (<i>buffer</i>) in cui il sistema operativo conserva i dati inviati e non ancora letti. Se chi riceve smette di
+leggere, il suo buffer si riempie, il ricevente lo segnala al mittente e il mittente smette di trasmettere; quando anche il buffer del mittente è pieno, chi scrive sulla
+connessione resta in attesa. È il <i>controllo di flusso</i> di TCP: la stessa back-pressure, a livello di rete.</div>
+
+<h2>7. Notizie false: chi può pubblicare su un broker</h2>
+<p>Il broker disaccoppia chi pubblica da chi riceve: nessuno dei due conosce l'altro. È il suo pregio, ed è anche il suo problema principale, perché chi riceve una notizia non
+sa chi l'ha mandata. Chiunque raggiunga il broker e conosca il nome di un topic può pubblicarvi. Qui ogni attore del Context è iscritto a <code>es03events</code>, il
+topic degli eventi in ingresso: una lettura pubblicata lì arriva a tutti, come quelle del termometro.</p>
+<p><code>CallerEs03system mqtt intruso</code> lo mostra: pubblica <code>temperature(99.9,0)</code> a nome di <code>intruso</code>, e lo stato dell'accumulatore passa da
+<code>stats(36,20.46,18.8,21.5)</code> a <code>stats(39,22.41,18.7,99.9)</code>: la lettura falsa è stata accolta, e ha alterato massimo e media. Nessun controllo è
+scattato, perché nessuno è previsto: con <code>allow_anonymous true</code> il broker accetta chiunque, e il contenuto ha la forma giusta.</p>
+<p>Il mittente scritto nel messaggio non aiuta: è un campo che chi pubblica riempie come vuole. L'intruso ha scritto <code>intruso</code>, ma poteva scrivere
+<code>thermometer</code>. Controllare quel campo non dice <i>chi</i> ha mandato il messaggio, ma solo chi dice di averlo mandato.</p>
+
+<h3>Due strade, e il loro costo</h3>
+<table>
+<tr><th></th><th>sul broker: utenti e permessi per topic</th><th>nell'applicazione: un controllo sul mittente</th></tr>
+<tr><td>idea</td><td>il broker accetta solo clienti che si identificano (nome e password, <code>password_file</code>) e permette a ciascuno di pubblicare e di iscriversi
+ solo su certi topic (<code>acl_file</code>; ad esempio, solo l'utente del termometro scrive su <code>es03events_out</code>)</td>
+ <td>chi riceve accetta una notizia solo da mittenti noti: un elenco di «alieni amici», che diventa parte del contratto, come il formato dei messaggi</td></tr>
+<tr><td>che cosa complica</td><td>le credenziali vanno create, distribuite a ogni cliente, conservate in modo sicuro e cambiate quando serve; i permessi sono una
+ configurazione in più, fuori dal modello, da tenere allineata con esso; senza TLS (cifratura della connessione) nome e password viaggiano in chiaro</td>
+ <td>serve una <b>conoscenza</b> sugli alieni amici: chi sono, come si riconoscono, chi decide di aggiungerne uno. E il riconoscimento deve basarsi su qualcosa che un
+ intruso non può imitare (il nome nel messaggio no): una firma del messaggio, con una chiave che solo il mittente possiede. Di nuovo, qualcosa da distribuire</td></tr>
+<tr><td>che cosa protegge</td><td>l'accesso al broker e ai topic: un intruso senza credenziali non pubblica</td><td>il significato della notizia, anche se il broker fosse
+ aperto o compromesso</td></tr>
+</table>
+<p>In entrambi i casi il punto è lo stesso: la fiducia non si costruisce con i messaggi che si vogliono proteggere, ma va stabilita prima, fuori da essi (una password data
+a mano, un certificato installato, una chiave condivisa). È una decisione di analisi: chi sono le parti di cui ci si fida, e chi lo decide.</p>
+
+<div class="nota"><b class="t">Identità, autenticazione, autorizzazione</b>
+Tre concetti distinti. L'<i>identità</i> è il nome di chi si presenta; l'<i>autenticazione</i> è la prova che quel nome è davvero suo (una password, un certificato);
+l'<i>autorizzazione</i> stabilisce che cosa gli è permesso (su quali topic può pubblicare). MQTT trasporta le credenziali, ma lascia autenticazione e autorizzazione al
+broker (<a href="https://www.ibm.com/docs/en/SSFKSJ_7.5.0/com.ibm.mm.tc.doc/tc00150_.htm">IBM, MQTT security</a>).</div>
+
+<h3>Come si fa oggi, fuori da qak</h3>
+<ul>
+ <li><b>TLS sempre</b>, e credenziali sul broker: nome e password, oppure <i>token</i> firmati (OAuth 2.0, JWT) rilasciati da un servizio di identità
+     (<a href="https://www.hivemq.com/blog/introducing-the-mqtt-security-fundamentals/">HiveMQ, MQTT Security Fundamentals</a>, una serie di articoli su ciascuno di questi
+     meccanismi).</li>
+ <li><b>Certificati dei clienti</b> (X.509, TLS «mutuo»): ogni dispositivo ha un certificato e una chiave privata, e il broker lo riconosce già durante la connessione.
+     È il meccanismo più robusto e anche il più oneroso: i certificati vanno installati, rinnovati, revocati
+     (<a href="https://www.hivemq.com/blog/mqtt-security-fundamentals-x509-client-certificate-authentication/">HiveMQ, X509 Client Certificate Authentication</a>).</li>
+ <li><b>Permessi per topic legati all'identità</b>: nelle piattaforme IoT nel cloud ogni dispositivo ha un certificato e una <i>policy</i> che dice su quali topic può
+     pubblicare, spesso con il nome del dispositivo dentro il nome del topic (<a href="https://docs.aws.amazon.com/iot/latest/developerguide/pub-sub-policy.html">AWS IoT Core,
+     Publish/Subscribe policy examples</a>); in mosquitto lo stesso si ottiene con le regole <code>pattern</code> di <code>acl_file</code>, in cui <code>%u</code> e
+     <code>%c</code> stanno per il nome dell'utente e l'identificativo del cliente.</li>
+ <li><b>Firma del contenuto</b>, quando non ci si vuole fidare nemmeno del broker: chi riceve verifica la firma, non la connessione.</li>
+</ul>
+<p>Per mosquitto: <a href="https://mosquitto.org/documentation/authentication-methods/">Authentication methods</a> (file di password, plugin, accesso anonimo). In
+questo percorso il broker resta aperto, ma solo sulla macchina di sviluppo; il tema sarà ripreso quando un sistema dovrà essere rilasciato davvero.</p>
+
+<h2>8. Problemi rimandati</h2>
+<p>Come in Es02, si elencano senza risolverle domande (la più importante, chi può dare notizie, ha la sezione 7) che riguardano <b>che cosa</b> il sistema deve fare; vanno registrate come issue di GitHub.</p>
+<table>
+<tr><th>tema</th><th>domanda</th></tr>
+<tr><td>chi arriva tardi</td><td>Un osservatore che si collega dopo non sa nulla delle letture passate. Gli basta lo stato (<code>stats</code>), o serve l'ultima lettura? MQTT
+ permette al broker di conservare l'ultimo messaggio di un topic per chi si iscrive dopo (<i>retained message</i>).</td></tr>
+<tr><td>garanzie di consegna</td><td>MQTT offre tre livelli di garanzia (QoS 0, 1, 2: al più una volta, almeno una volta, esattamente una volta). Quale serve per una lettura?
+ Ha senso pagare la garanzia più forte per una notizia che si accetta di perdere?</td></tr>
+<tr><td>osservatori lenti</td><td>Un osservatore che resta indietro finisce per rallentare il termometro e tutti gli altri (sezione 6). Il sistema deve proteggersene? Ad esempio
+ dando a quell'osservatore una coda propria, limitata, che scarta le letture più vecchie; oppure segnalando chi non tiene il passo.</td></tr>
+<tr><td>dal dominio di Es02</td><td>Unità di misura, istante della misura, sensore guasto, quale stanza: le stesse domande, ora per una notizia invece che per una risposta.</td></tr>
+</table>
+
+<h2>9. Problema tecnologico</h2>
+<p>Disaccoppiare chi produce un'informazione da chi la usa: chi produce non conosce i destinatari, e i destinatari possono cambiare senza toccare chi produce.
+L'infrastruttura consegna la notizia a chi c'è, dentro il Context, fra Context e, attraverso un broker, fuori dal sistema. Il prezzo è che la consegna non è garantita a chi
+non è pronto: l'automa dell'osservatore decide se perdere o accumulare.</p>
+
+<h2>10. Problema di processo</h2>
+<p>Comando, domanda e notizia sono tre impegni diversi fra le parti, e sceglierne uno è una decisione di analisi, non di codifica.</p>
+<table>
+<tr><th></th><th>comando (Es01)</th><th>domanda (Es02)</th><th>notizia (Es03)</th></tr>
+<tr><td>destinatario</td><td>uno, noto</td><td>uno, noto</td><td>nessuno: chi è interessato</td></tr>
+<tr><td>risposta</td><td>no</td><td>sì, a chi ha chiesto</td><td>no</td></tr>
+<tr><td>se arriva quando non è atteso</td><td>accantonato</td><td>accantonata</td><td>scartata</td></tr>
+<tr><td>chi dipende da chi</td><td>chi comanda conosce chi esegue</td><td>chi chiede conosce chi risponde e ne attende la risposta</td><td>nessuno conosce l'altro</td></tr>
+</table>
+<p>Una domanda utile in analisi: se la parte che dovrebbe ricevere non c'è, o non è pronta, è un errore (comando, domanda) o è normale (notizia)?</p>
+
+<h2>11. Che cosa chiedere all'AI</h2>
+<ul>
+ <li>dato un requisito in linguaggio naturale, classificarne le interazioni come comando, domanda o notizia e motivare la scelta con le righe della tabella della sezione 10
+     (la classificazione va rivista: l'AI tende a scegliere in base alle parole del testo, non agli impegni fra le parti);</li>
+ <li>per ogni evento del modello, dire quale primitiva di emissione serve (sezione 4) e perché, a partire da chi deve riceverlo;</li>
+ <li>dato l'automa di un osservatore e il ritmo delle notizie, prevedere se perderà letture o resterà indietro, e di quanto (sezione 6); poi confrontare la previsione con il
+     registro;</li>
+ <li>esaminare il registro e trovare, per ogni osservatore, le letture perse e il ritardo massimo;</li>
+ <li>proporre le domande della sezione 8 come testo di issue; e, per la sezione 7, confrontare le soluzioni possibili (credenziali sul broker, elenco dei mittenti fidati, firma dei messaggi) in termini di che cosa va distribuito e a chi.</li>
+</ul>
+
+<h2>12. Verifica</h2>
+<p>Il test <code>src/test/java/es03system/Es03systemTest.java</code> controlla affermazioni ricavate dal modello. Osserva il sistema da fuori: il broker, lo stato
+CoAP dell'accumulatore e il registro <code>logs/app_es03system.log</code>, in cui ogni attore scrive una riga per ogni lettura emessa o ricevuta.</p>
+<table>
+<tr><th>affermazione ricavata dal modello</th><th>test</th></tr>
+<tr><td>fuori dal sistema le letture arrivano dal broker, tutte e in ordine; il flusso <code>mean</code> non esce dal Context</td><td><code>t1_unAlienoRiceveLeLettureDalBroker</code>
+ (richiede il broker)</td></tr>
+<tr><td>chi è sempre pronto (<code>display</code>, <code>accumulator</code>) riceve tutte le letture; <code>stats(K,...)</code> è osservabile con CoAP</td>
+ <td><code>t2_chiESempreProntoRiceveTutto</code></td></tr>
+<tr><td>il flusso <code>mean</code> arriva a chi si è iscritto, con i valori emessi, ogni 5 letture</td><td><code>t3_ilFlussoArrivaSoloAgliIscritti</code></td></tr>
+<tr><td>chi si riposa perde più della metà delle letture</td><td><code>t4_chiSiRiposaPerdeLetture</code></td></tr>
+<tr><td>chi lavora lentamente non perde letture, ma il ritardo cresce</td><td><code>t5_chiLavoraLentoRestaIndietro</code></td></tr>
+</table>
+<p>Esecuzione: <code>docker compose up -d broker</code>, poi <code>gradlew test</code>, che avvia il sistema da sé (dura circa 11 s). Senza broker il solo test 1 fallisce,
+con un messaggio che dice come avviarlo. I test vanno eseguiti con il sistema sulla macchina, non nel contenitore: leggono il registro dalla cartella del progetto.</p>
+
+<h2>13. Un cliente alieno: CallerEs03system</h2>
+<p><code>src/main/java/callers/CallerEs03system.java</code> (<a href="https://github.com/anatali/isss27reference/blob/main/es03system/src/main/java/callers/CallerEs03system.java">sorgente</a>)
+non invia comandi né domande: osserva. Il protocollo scelto decide che cosa si osserva.</p>
+<table>
+<tr><th>protocollo</th><th>che cosa osserva</th></tr>
+<tr><td>MQTT</td><td>le <b>notizie</b>: si collega al broker e si iscrive a <code>es03events_out</code>. Non conosce il Context: conosce il broker e il nome del topic</td></tr>
+<tr><td>CoAP</td><td>lo <b>stato</b>: CoAP observe della risorsa <code>ctxes03/accumulator</code>, una notifica a ogni <code>updateResource</code></td></tr>
+<tr><td>WebSocket</td><td>lo <b>stato</b>, con <code>wsobserve(accstate)</code> sulla connessione <code>ws://localhost:8040/</code> (come questa pagina)</td></tr>
+<tr><td>TCP</td><td>nulla: su TCP il Context non invia eventi né notifiche ai clienti alieni</td></tr>
+</table>
+<p>Le osservazioni non fanno parte di <code>Interaction</code> (<code>forward</code>, <code>request</code>, <code>reply</code>): il cliente usa <code>MqttConnection.subscribe</code>,
+<code>CoapConnection.observeResource</code> e <code>IObservable</code> di <code>unibo.basicomm23</code>. La parte <code>intruso</code> pubblica una lettura falsa (sezione 7).</p>
+<pre>java callers.CallerEs03system                     menu; osserva per 6 s
+java callers.CallerEs03system mqtt                le letture, per 6 s
+java callers.CallerEs03system coap osserva 10     lo stato dell'accumulatore, per 10 s
+java callers.CallerEs03system ws                  lo stato, sulla connessione WebSocket
+java callers.CallerEs03system mqtt intruso        una lettura falsa</pre>
+
+<h2>14. Rilascio</h2>
+<p>Il sistema dipende dal broker, quindi il rilascio è fatto di due contenitori, descritti in <code>docker-compose.yml</code>: dopo <code>gradlew distTar</code>,
+<code>docker compose up -d --build</code> costruisce l'immagine del Context (dal <code>Dockerfile</code>) e avvia broker e sistema; il Context trova il broker come
+<code>broker:1883</code> (<code>MQTTBROKER=broker</code>). Dalla macchina, il broker resta raggiungibile su <code>localhost:1883</code> e il Context su
+<code>localhost:8040</code>, quindi <code>CallerEs03system</code> funziona allo stesso modo. Il registro resta nel contenitore, in <code>/es03system-1.0/logs</code>.</p>
+
+<script>
+(function(){
+  var span = document.getElementById("livestate");
+  if( location.protocol.indexOf("http") !== 0 ){
+    span.textContent = "non disponibile: la scheda è aperta come file, non servita dal sistema.";
+    return;
+  }
+  /* osservazione dello stato dell'accumulatore via WebSocket: wsobserve, poi una notifica a ogni updateResource */
+  try{
+    var ws = new WebSocket("ws://" + location.host + "/");
+    ws.onopen = function(){
+      ws.send("msg(wsobserve,dispatch,es03systempage,accumulator,wsobserve(accstate),1)");
+      span.textContent = "(osservazione richiesta)";
+    };
+    ws.onmessage = function(e){
+      var s = String(e.data), i = s.indexOf("changed(");
+      if( s.indexOf("msg(accstate,") === 0 && i >= 0 ) span.textContent = s.substring(i + 8, s.lastIndexOf("),"));
+    };
+    ws.onerror = function(){ span.textContent = "WebSocket non disponibile"; };
+  }catch(e){ span.textContent = "errore: " + e; }
+})();
+</script>
+</body>
+</html>

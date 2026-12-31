@@ -39,8 +39,7 @@ Request gettemp : gettemp(U)  where "unita(U)"  "temperatura corrente della stan
 Reply   temp    : temp(T,U) for gettemp         "T: valore della temperatura nell'unita' U"
 
 CheckRules [#
-	%atom(U): una variabile NON e' un'unita'
-	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).    
+	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).    %atom(U): una variabile NON e' un'unita'
 #]
 
 Context ctxes02 ip [host="localhost" port=8030]

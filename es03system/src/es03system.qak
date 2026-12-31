@@ -1,0 +1,176 @@
+/*
+ * ============================================================================
+ * Es03 - Notizie per chi e' interessato: il termometro
+ * ----------------------------------------------------------------------------
+ * Percorso base, livello 1: le interazioni elementari (comando Es01, domanda Es02, notizia Es03).
+ *
+ * DA FUORI: un termometro diffonde le sue letture, temperature(T,N), ogni 400 ms; chiunque sia
+ *   interessato le riceve, senza che il termometro sappia chi e'. Fuori dal sistema le letture
+ *   arrivano attraverso il broker MQTT (topic es03events_out); lo stato dell'accumulatore
+ *   (stats(K,Media,Min,Max)) e' osservabile: GET/observe coap://localhost:8040/ctxes03/accumulator.
+ *   /es03system.html e' la scheda dell'esempio (src/main/resources/qakpages).
+ *
+ * DA DENTRO: un attore che emette eventi e quattro osservatori:
+ *   display      mostra ogni lettura e le medie che riceve dall'accumulatore;
+ *   accumulator  accumula le letture: stato osservabile (updateResource) e, ogni 5 letture,
+ *                un flusso mean(M,K) riservato a chi si e' iscritto (emitlocalstream);
+ *   slowobs      lento perche' si riposa: mentre riposa non ascolta e PERDE le letture;
+ *   laggard      lento perche' ogni lettura gli costa tempo (delay): NON perde, ma RESTA INDIETRO.
+ *
+ * TRE MODI DI EMETTERE (chi riceve):
+ *   emit            tutti gli attori del Context (non l'emittente), gli altri Context del sistema
+ *                   e, se c'e' mqttBroker, il topic <eventTopic>_out del broker;
+ *   emitlocal       solo gli attori dello stesso Context;
+ *   emitlocalstream solo chi si e' iscritto all'emittente (subscribeTo).
+ *   updateResource non emette un messaggio: aggiorna lo stato osservabile dell'attore.
+ *
+ * MQTT: con mqttBroker ogni attore si collega al broker e ascolta il topic eventTopic (eventi
+ *   dall'esterno); emit pubblica su eventTopic_out (eventi verso l'esterno). Il broker e'
+ *   mosquitto, avviato con docker (docker-compose.yml). MQTTBROKER, se definita, sostituisce
+ *   l'host del broker (con docker compose: broker).
+ *
+ * REGISTRO: lo stato iniziale del termometro svuota logs/app_es03system.log; ogni attore vi scrive
+ *   una riga per ogni lettura emessa o ricevuta. I test contano le letture leggendo il registro.
+ * ============================================================================
+ */
+System es03system
+ModelFor Requirements: es03system
+mqttBroker "localhost" : 1883 eventTopic "es03events"
+
+Event temperature : temperature(T,N)  "N-esima lettura del termometro: T gradi Celsius"
+Event mean        : mean(M,K)         "media M delle prime K letture (flusso dell'accumulatore)"
+
+Context ctxes03 ip [host="localhost" port=8040]
+	env [ MQTTBROKER = "localhost" "host del broker MQTT; con docker compose: broker" ]
+
+/*
+ * thermometer - il PRODUTTORE delle notizie: ogni 400 ms legge una temperatura (simulata) e la diffonde
+ *   a chi e' interessato, senza sapere chi e'.
+ * qak: variabile dell'attore ([# var N = 0 #]), clearlog nello stato iniziale, transizione a tempo
+ *   (whenTime) che fa da ritmo, emit (attori del Context, altri Context, broker MQTT), registro (logger.info).
+ */
+QActor thermometer context ctxes03 {
+	[# var N = 0 #]                                         //numero progressivo della lettura
+	State s0 initial {
+		[# clearlog("./logs/app_es03system.log") #]          //registro vuoto a ogni avvio (vedi logback.xml)
+	}
+	Goto work
+
+	State work {
+		[# N = N + 1
+		   val T = Math.round( (20.0 + 1.5*Math.sin(System.currentTimeMillis()/5000.0)) * 10 ) / 10.0 #]
+		emit temperature : temperature($T,$N)
+		[# logger.info( "actor $name | emit temperature($T,$N)" ) #]
+		println("thermometer | temperature($T,$N)") color magenta
+	}
+	Transition t0 whenTime 400 -> work                      //la prossima lettura fra 400 ms
+}
+
+/*
+ * accumulator - un osservatore SEMPRE PRONTO che trasforma le notizie in uno STATO: conta le letture e ne
+ *   calcola media, minimo e massimo; ogni 5 letture diffonde la media a chi si e' iscritto.
+ * qak: whenEvent (selezione), onMsg + payloadArg (acquisizione del contenuto), updateResource (stato
+ *   osservabile con CoAP e WebSocket), if [# ... #] { } nello stato, emitlocalstream (solo agli iscritti).
+ */
+QActor accumulator context ctxes03 {
+	[# var K = 0; var Sum = 0.0; var Min = 0.0; var Max = 0.0 #]
+	State s0 initial {
+		updateResource [# "stats(0,0,0,0)" #]
+	}
+	Goto idle
+
+	State idle { }
+	Transition t0 whenEvent temperature -> accumulate
+
+	State accumulate {
+		onMsg( temperature : temperature(T,N) ) {
+			[# val T = payloadArg(0).toDouble()
+			   K = K + 1;  Sum = Sum + T
+			   if( K == 1 ){ Min = T; Max = T } else { Min = minOf(Min,T); Max = maxOf(Max,T) }
+			   val Mean = Math.round( Sum / K * 100 ) / 100.0 #]
+			updateResource [# "stats($K,$Mean,$Min,$Max)" #]
+			[# logger.info( "actor $name | temperature($T,${payloadArg(1)}) -> stats($K,$Mean,$Min,$Max)" ) #]
+			if [# K % 5 == 0 #] {
+				emitlocalstream mean : mean($Mean,$K)
+				[# logger.info( "actor $name | emitlocalstream mean($Mean,$K)" ) #]
+			}
+		}
+	}
+	Goto idle
+}
+
+/*
+ * display - un osservatore SEMPRE PRONTO che mostra ogni lettura e, iscritto all'accumulatore, ogni media.
+ * qak: subscribeTo (iscrizione al flusso di un attore), una transizione con due whenEvent verso lo stesso
+ *   stato, due onMsg nello stesso stato (ciascuno si esegue solo per il proprio messaggio).
+ */
+QActor display context ctxes03 {
+	State s0 initial {
+		subscribeTo accumulator for mean                    //iscrizione al flusso dell'accumulatore
+	}
+	Goto idle
+
+	State idle { }
+	Transition t0 whenEvent temperature -> show
+	              whenEvent mean        -> show
+
+	State show {
+		onMsg( temperature : temperature(T,N) ) {
+			[# val T = payloadArg(0);  val N = payloadArg(1) #]
+			[# logger.info( "actor $name | temperature($T,$N)" ) #]
+			println("display | lettura $N: $T C") color green
+		}
+		onMsg( mean : mean(M,K) ) {
+			[# val M = payloadArg(0);  val K = payloadArg(1) #]
+			[# logger.info( "actor $name | mean($M,$K)" ) #]
+			println("display | media delle prime $K letture: $M C") color blue
+		}
+	}
+	Goto idle
+}
+
+/*
+ * slowobs - un osservatore LENTO PERCHE' SI RIPOSA: dopo ogni lettura passa 1.5 s in uno stato che non
+ *   attende temperature. Le letture che arrivano intanto sono scartate: ne riceve circa una su quattro.
+ * qak: uno stato senza transizioni per l'evento (rest), whenTime come unica uscita; la regola
+ *   dell'infrastruttura: un evento non atteso si scarta (un comando o una domanda si accantonerebbero).
+ */
+QActor slowobs context ctxes03 {
+	State s0 initial { }
+	Goto idle
+
+	State idle { }
+	Transition t0 whenEvent temperature -> handle
+
+	State handle {
+		onMsg( temperature : temperature(T,N) ) {
+			[# logger.info( "actor $name | temperature(${payloadArg(0)},${payloadArg(1)})" ) #]
+		}
+	}
+	Goto rest
+
+	State rest { }                                          //riposo: nessuna transizione per temperature
+	Transition t0 whenTime 1500 -> idle
+}
+
+/*
+ * laggard - un osservatore LENTO PERCHE' OGNI LETTURA GLI COSTA TEMPO: torna subito ad attendere, ma
+ *   elabora una lettura ogni 1.5 s. Non ne perde nessuna: restano nella sua coda (mailbox), che cresce.
+ *   Nello stesso Context, quando la coda e' piena, rallenta il termometro e tutti gli altri (scheda, sez. 6).
+ * qak: delay dentro onMsg (un'azione lunga), la mailbox dell'attore e la sua capacita'.
+ */
+QActor laggard context ctxes03 {
+	State s0 initial { }
+	Goto idle 
+
+	State idle { }
+	Transition t0 whenEvent temperature -> handle
+
+	State handle {
+		onMsg( temperature : temperature(T,N) ) {
+			delay 1500                                      //ogni lettura costa 1.5 s
+			[# logger.info( "actor $name | temperature(${payloadArg(0)},${payloadArg(1)})" ) #]
+		}
+	}
+	Goto idle
+}

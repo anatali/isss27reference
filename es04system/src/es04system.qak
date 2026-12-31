@@ -1,0 +1,139 @@
+/*
+ * ============================================================================
+ * Es04 - Dentro il servizio: oggetti, nanoservizi, deleghe (la temperatura della stanza, ripresa)
+ * ----------------------------------------------------------------------------
+ * Percorso base, livello 1. Riprende es02system e ne STRUTTURA L'INTERNO, senza cambiare il contratto.
+ *
+ * DA FUORI (macro): il servizio di Es02, identico (gettemp/temp, stessi vincoli, stesse risposte),
+ *   piu' una domanda nuova: gettempmax(U), la massima temperatura misurata dall'avvio. Il contratto
+ *   CRESCE, non cambia: i test di Es02 passano senza modifiche (a parte porta e nomi).
+ *
+ * DA DENTRO (micro): un attore di ingresso e due nanoservizi, piu' tre oggetti di dominio (POJO).
+ *   roomtemp   il punto di ingresso: misura (POJO TempSensorMock) e converte (POJO TempConverter) con
+ *              chiamate di metodo; ogni misura la comunica a tempmax; delega a tempmax le domande gettempmax
+ *   tempmax    nanoservizio hidden: possiede il POJO con stato TempMaxRecorder e risponde a gettempmax,
+ *              chiedendo la conversione al nanoservizio converter
+ *   converter  nanoservizio hidden, scritto in Kotlin (CodedQActor): il POJO TempConverter offerto a messaggi
+ *   Fra gli attori interni si usano gli stessi tipi di messaggio usati fra servizi: request, reply,
+ *   dispatch. Viaggiano nelle code degli attori, in memoria, senza rete.
+ *
+ * L'EVOLUZIONE (scheda, sezione 8): Es02 -> (1) POJO con withobj -> (2) nanoservizio converter ->
+ *   (3) tempmax e la delega. Ogni passo aggiunge al modello; nessuno toglie qualcosa al contratto.
+ *
+ * REGISTRO: lo stato iniziale di roomtemp svuota logs/app_es04system.log; roomtemp e tempmax vi scrivono
+ *   una riga per ogni domanda servita.
+ *
+ * ModelFor Project: il modello descrive anche come e' fatto l'interno, non solo il contratto.
+ * ============================================================================
+ */
+System -check es04system
+ModelFor Project: es04system
+
+//il contratto di Es02, invariato
+Request gettemp    : gettemp(U)     where "unita(U)"  "temperatura corrente della stanza nell'unita' U: celsius | fahrenheit | kelvin"
+Reply   temp       : temp(T,U)      for gettemp       "T: valore della temperatura nell'unita' U"
+//la domanda nuova
+Request gettempmax : gettempmax(U)  where "unita(U)"  "massima temperatura misurata dall'avvio, nell'unita' U"
+Reply   tempmax    : tempmax(T,U,N) for gettempmax    "T: la massima fra le N misure fatte dall'avvio, nell'unita' U"
+
+//i messaggi interni: fra attori dello stesso Context (internal: esclusi dalla descrizione del contratto)
+Dispatch measured  : measured(C)    internal          "una misura, in gradi Celsius (roomtemp -> tempmax)"
+Request  convert   : convert(C,U)   internal          "esprimi C gradi Celsius nell'unita' U (-> converter)"
+Reply    converted : converted(V,U) for convert       "V: il valore nell'unita' U"
+
+CheckRules [#
+	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).    %atom(U): una variabile NON e' un'unita'
+#]
+
+Context ctxes04 ip [host="localhost" port=8050]
+
+/*
+ * converter - NANOSERVIZIO di conversione: lo stesso algoritmo del POJO TempConverter, offerto a messaggi
+ *   (convert -> converted). Scritto direttamente in Kotlin (src/main/kotlin/es04system/actors/Converter.kt).
+ * qak: CodedQActor (attore senza automa, il cui comportamento e' codice), hidden (non raggiungibile
+ *   da fuori del Context: e' un dettaglio interno, non parte del contratto).
+ */
+CodedQActor converter context ctxes04 hidden className "es04system.actors.Converter"
+
+/*
+ * tempmax - NANOSERVIZIO del massimo: riceve ogni misura (measured) e risponde a gettempmax.
+ *   Possiede il POJO con stato TempMaxRecorder: solo tempmax lo tocca, un messaggio alla volta, quindi
+ *   nessun problema di concorrenza (scheda, sezione 7). Per la conversione chiede a converter.
+ * qak: hidden, withobj con un oggetto con stato, whenMsg e whenRequest nella stessa transizione, request
+ *   fra attori dello stesso Context e whenReply, replyTo di una domanda ricevuta per delega.
+ */
+QActor tempmax context ctxes04 hidden withobj rec using "es04system.domain.TempMaxRecorder()" {
+	State s0 initial { }
+	Goto idle
+
+	State idle { }
+	Transition t0 whenMsg     measured   -> record
+	              whenRequest gettempmax -> askconversion
+
+	State record {
+		onMsg( measured : measured(C) ) {
+			[# rec.record( payloadArg(0).toDouble() ) #]
+		}
+	}
+	Goto idle
+
+	State askconversion {
+		onMsg( gettempmax : gettempmax(U) ) {
+			[# val M = rec.max();  val U = payloadArg(0) #]
+			request converter -m convert : convert($M,$U)       //al nanoservizio, nella coda di converter
+		}
+	}
+	Transition t1 whenReply converted -> answer                //intanto le misure in arrivo sono accantonate
+
+	State answer {
+		onMsg( converted : converted(V,U) ) {
+			[# val V = payloadArg(0);  val U = payloadArg(1);  val N = rec.count() #]
+			replyTo gettempmax with tempmax : tempmax($V,$U,$N)
+			[# logger.info( "actor $name | gettempmax($U) -> tempmax($V,$U,$N)" ) #]
+			println("tempmax | gettempmax($U) -> tempmax($V,$U,$N)") color magenta
+		}
+	}
+	Goto idle
+}
+
+/*
+ * roomtemp - il PUNTO DI INGRESSO: lo stesso attore di Es02, con la logica di dominio spostata nei POJO.
+ *   Misura e converte con chiamate di metodo (withobj sensor, withobj conv); ogni secondo, e a ogni
+ *   domanda, comunica la misura a tempmax; le domande gettempmax non le serve: le delega a tempmax.
+ * qak: withobj (due oggetti), delegate, forward fra attori dello stesso Context, transizione con
+ *   whenTime e whenRequest insieme, il contratto di Es02 (whenRequest, onMsg, replyTo).
+ */
+QActor roomtemp context ctxes04 
+	   withobj sensor using "es04system.domain.TempSensorMock()" 
+	   withobj conv using "es04system.domain.TempConverter()" {
+	State s0 initial {
+		[# clearlog("./logs/app_es04system.log") #]          //registro vuoto a ogni avvio (vedi logback.xml)
+		delegate gettempmax to tempmax                     //le domande gettempmax vanno a tempmax
+	}
+	Goto sample
+
+	State idle { }
+	Transition t0 whenTime    1000    -> sample              //una misura al secondo, anche senza domande
+	              whenRequest gettemp -> measure
+
+	State sample {
+		[# val C = sensor.readCelsius() #]
+		forward tempmax -m measured : measured($C)
+	}
+	Goto idle
+
+	State measure {
+		onMsg( gettemp : gettemp(U) ) {
+			delay 300                                       //tempo di lettura del sensore (come in Es02)
+			[# val U = payloadArg(0)
+			   val C = sensor.readCelsius()                 //POJO: chiamata di metodo, nello stesso thread
+			   val T = conv.fromCelsius(C, U)               //POJO: chiamata di metodo, nello stesso thread
+			   val Client = currentMsg.msgSender() #]
+			replyTo gettemp with temp : temp($T,$U)
+			forward tempmax -m measured : measured($C)
+			[# logger.info( "actor $name in state:${currentState.stateName} | gettemp($U) da $Client -> temp($T,$U)" ) #]
+			println("roomtemp | gettemp($U) da $Client -> temp($T,$U)") color green
+		}
+	}
+	Goto idle
+}

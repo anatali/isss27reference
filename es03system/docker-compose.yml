@@ -1,0 +1,30 @@
+# ------------------------------------------------------------------
+# es03system: il sistema e il broker MQTT
+#
+#   docker compose up -d broker        solo il broker (per gradlew run e gradlew test sulla macchina)
+#   docker compose up -d --build       broker e sistema (prima: gradlew distTar)
+#   docker compose logs -f es03system  l'uscita del Context
+#   docker compose down                ferma e rimuove i contenitori (e la rete)
+#
+# I due contenitori sono in una rete creata da compose, in cui ogni servizio e' raggiungibile con
+# il suo nome: il Context trova il broker all'indirizzo broker:1883 (MQTTBROKER=broker).
+# Dalla macchina il broker e' raggiungibile su localhost:1883, il Context su localhost:8040.
+# ------------------------------------------------------------------
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  es03system:
+    build: .
+    image: es03system:1.0
+    depends_on:
+      - broker
+    environment:
+      - MQTTBROKER=broker
+    ports:
+      - "8040:8040/tcp"
+      - "8040:8040/udp"

@@ -1,0 +1,17 @@
+digraph "thermometer" {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=18, labelloc=t, label="QActor: thermometer   (context: ctxes03)", nodesep=0.9, ranksep=1.2, newrank=true, pad=0.4, splines=ortho];
+  node  [shape=box, style=filled, fontname="Helvetica", fontsize=10, margin="0.16,0.08"];
+  edge  [fontname="Helvetica", fontsize=9, arrowsize=0.8];
+  "s0" [label=<<B>s0</B>>, fillcolor="#f5f5f5", color="#666666"];
+  "work" [label=<<B>work</B><BR/>thermometer |<BR/>temperature($T,$N)<BR/>Timer 0.4 s>, fillcolor="#f5f5f5", color="#666666"];
+  "__start__" [shape=point, width=0.14, color="#a50022"];
+  "__start__" -> "s0" [color="#a50022", penwidth=3, arrowsize=1.2];
+  "s0" -> "work" [style=dashed, color="#333333"];
+  "work" -> "work" [xlabel="Timer 0.4 s", color="#000000"];
+  "__out_work_1" [shape=point, width=0.01, style=invis, label=""];
+  "work" -> "__out_work_1" [xlabel="Emit : temperature", color="#000000", fontcolor="#333333"];
+  subgraph "cluster_legend" {
+    label=<<B>Legenda</B>>; labeljust=l; fontname="Helvetica"; fontsize=10; style="rounded"; color="#bbbbbb";
+    "__legend" [shape=plaintext, style="", fontsize=10, label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2"><TR><TD ALIGN="LEFT">&#9472;&#9472;&#9472;&#9472;&#9654;</TD><TD ALIGN="LEFT">messages</TD></TR><TR><TD ALIGN="LEFT">- - - &#9654;</TD><TD ALIGN="LEFT">Goto</TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="7">&#9472;&#9472;&#9472;&#9472;</FONT>&#9654;</TD><TD ALIGN="LEFT">handle error (linea sottile)</TD></TR></TABLE>>];
+  }
+}

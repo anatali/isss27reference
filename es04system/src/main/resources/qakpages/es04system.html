@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Es04 – Dentro il servizio: oggetti, nanoservizi, deleghe</title>
+<style>
+ body{font-family:Georgia,"Times New Roman",serif;max-width:56em;margin:2em auto;padding:0 1.2em;color:#111;background:#fff;line-height:1.5}
+ h1{font-size:1.45em;border-bottom:2px solid #333;padding-bottom:.2em}
+ h2{font-size:1.15em;margin-top:2em;border-bottom:1px solid #999}
+ h3{font-size:1.02em;margin:1.4em 0 .4em}
+ code,pre{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+ pre{background:#f6f6f6;border:1px solid #ccc;padding:.6em .8em;overflow-x:auto;line-height:1.3}
+ table{border-collapse:collapse;margin:.8em 0;font-size:.92em;width:100%}
+ th,td{border:1px solid #999;padding:.3em .5em;vertical-align:top;text-align:left}
+ th{background:#eee}
+ .nota{border-left:4px solid #557;background:#f3f4f9;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .nota b.t{display:block;margin-bottom:.2em}
+ .fis{border-left:4px solid #7a6a3a;background:#faf7ee;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .fis b.t{display:block;margin-bottom:.2em}
+ .meta{font-size:.9em;color:#444}
+ figure{margin:1em 0;text-align:center}
+ figure img{max-width:100%;border:1px solid #ccc}
+ figcaption{font-size:.88em;color:#333}
+ #live{border:1px solid #bbb;padding:.5em .9em;font-size:.92em}
+</style>
+</head>
+<body>
+<h1>Es04 – Dentro il servizio: oggetti, nanoservizi, deleghe</h1>
+<p class="meta">Il sistema qak attraverso esempi · percorso base · livello 1: le interazioni elementari<br>
+Modello: <a href="https://github.com/anatali/isss27reference/blob/main/es04system/src/es04system.qak">es04system/src/es04system.qak</a>
+(collegamento al ramo <code>main</code>: dopo il push va sostituito con il permalink al commit) ·
+progetto: <a href="https://github.com/anatali/isss27reference/tree/main/es04system">isss27reference/es04system</a> ·
+riprende: <a href="https://github.com/anatali/isss27reference/tree/main/es02system">es02system</a></p>
+
+<p>Es02 era un servizio fatto di un solo attore, con tutto dentro: la lettura del sensore, la conversione fra unità, la risposta. Questo esempio ne
+<b>struttura l'interno</b>. Gli algoritmi passano in oggetti Java (POJO); una parte del lavoro passa ad attori interni, piccoli servizi dentro il
+servizio (<i>nanoservizi</i>); a uno di essi l'attore di ingresso delega una domanda nuova. Da fuori il servizio resta quello di Es02, più una domanda.</p>
+
+<h2>1. Da fuori</h2>
+<p>Su <code>localhost:8050</code> c'è il servizio <code>roomtemp</code> di Es02, con lo stesso contratto, più una domanda nuova.</p>
+<table>
+<tr><th></th><th>messaggio</th><th>significato</th></tr>
+<tr><td>domanda (Es02)</td><td><code>msg(gettemp,request,&lt;cliente&gt;,roomtemp,gettemp(U),N)</code></td><td>temperatura corrente nell'unità <code>U</code>:
+ <code>celsius</code> | <code>fahrenheit</code> | <code>kelvin</code></td></tr>
+<tr><td>risposta (Es02)</td><td><code>temp(T,U)</code>, da <code>roomtemp</code></td><td><code>T</code>: la temperatura nell'unità <code>U</code></td></tr>
+<tr><td>domanda (nuova)</td><td><code>msg(gettempmax,request,&lt;cliente&gt;,roomtemp,gettempmax(U),N)</code></td><td>la massima temperatura misurata dall'avvio, nell'unità
+ <code>U</code></td></tr>
+<tr><td>risposta (nuova)</td><td><code>tempmax(T,U,N)</code>, da <code>tempmax</code></td><td><code>T</code>: la massima fra le <code>N</code> misure fatte dall'avvio</td></tr>
+<tr><td>rifiuto</td><td><code>requestfailed(ID,CAUSA)</code>, dal Context <code>ctxes04</code></td><td>la domanda non rispetta il contratto (come in Es02), oppure è rivolta a un
+ attore interno (sezione 6)</td></tr>
+</table>
+<p>Il cliente rivolge entrambe le domande a <code>roomtemp</code>, il punto di ingresso. La risposta alla domanda nuova arriva però da un altro attore,
+<code>tempmax</code>: è il primo segno, visibile da fuori, che dentro il servizio c'è una struttura.</p>
+
+<div id="live">Due domande fatte ora da questa pagina (WebSocket): <code>gettemp(celsius)</code> → <span id="livetemp">(in attesa)</span> ·
+<code>gettempmax(celsius)</code> → <span id="livemax">(in attesa)</span></div>
+
+<h2>2. Da dentro</h2>
+<pre>System -check es04system
+ModelFor Project: es04system
+
+//il contratto di Es02, invariato
+Request gettemp    : gettemp(U)     where "unita(U)"  "temperatura corrente della stanza nell'unita' U: celsius | fahrenheit | kelvin"
+Reply   temp       : temp(T,U)      for gettemp       "T: valore della temperatura nell'unita' U"
+//la domanda nuova
+Request gettempmax : gettempmax(U)  where "unita(U)"  "massima temperatura misurata dall'avvio, nell'unita' U"
+Reply   tempmax    : tempmax(T,U,N) for gettempmax    "T: la massima fra le N misure fatte dall'avvio, nell'unita' U"
+
+//i messaggi interni: fra attori dello stesso Context (internal: esclusi dalla descrizione del contratto)
+Dispatch measured  : measured(C)    internal          "una misura, in gradi Celsius (roomtemp -&gt; tempmax)"
+Request  convert   : convert(C,U)   internal          "esprimi C gradi Celsius nell'unita' U (-&gt; converter)"
+Reply    converted : converted(V,U) for convert       "V: il valore nell'unita' U"
+
+CheckRules [#
+	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).    %atom(U): una variabile NON e' un'unita'
+#]
+
+Context ctxes04 ip [host="localhost" port=8050]
+
+/*
+ * converter - NANOSERVIZIO di conversione: lo stesso algoritmo del POJO TempConverter, offerto a messaggi
+ *   (convert -&gt; converted). Scritto direttamente in Kotlin (src/main/kotlin/es04system/actors/Converter.kt).
+ * qak: CodedQActor (attore senza automa, il cui comportamento e' codice), hidden (non raggiungibile
+ *   da fuori del Context: e' un dettaglio interno, non parte del contratto).
+ */
+CodedQActor converter context ctxes04 hidden className "es04system.actors.Converter"
+
+/*
+ * tempmax - NANOSERVIZIO del massimo: riceve ogni misura (measured) e risponde a gettempmax.
+ *   Possiede il POJO con stato TempMaxRecorder: solo tempmax lo tocca, un messaggio alla volta, quindi
+ *   nessun problema di concorrenza (scheda, sezione 7). Per la conversione chiede a converter.
+ * qak: hidden, withobj con un oggetto con stato, whenMsg e whenRequest nella stessa transizione, request
+ *   fra attori dello stesso Context e whenReply, replyTo di una domanda ricevuta per delega.
+ */
+QActor tempmax context ctxes04 hidden withobj rec using "es04system.domain.TempMaxRecorder()" {
+	State s0 initial { }
+	Goto idle
+
+	State idle { }
+	Transition t0 whenMsg     measured   -&gt; record
+	              whenRequest gettempmax -&gt; askconversion
+
+	State record {
+		onMsg( measured : measured(C) ) {
+			[# rec.record( payloadArg(0).toDouble() ) #]
+		}
+	}
+	Goto idle
+
+	State askconversion {
+		onMsg( gettempmax : gettempmax(U) ) {
+			[# val M = rec.max();  val U = payloadArg(0) #]
+			request converter -m convert : convert($M,$U)       //al nanoservizio, nella coda di converter
+		}
+	}
+	Transition t1 whenReply converted -&gt; answer                //intanto le misure in arrivo sono accantonate
+
+	State answer {
+		onMsg( converted : converted(V,U) ) {
+			[# val V = payloadArg(0);  val U = payloadArg(1);  val N = rec.count() #]
+			replyTo gettempmax with tempmax : tempmax($V,$U,$N)
+			[# logger.info( "actor $name | gettempmax($U) -&gt; tempmax($V,$U,$N)" ) #]
+			println("tempmax | gettempmax($U) -&gt; tempmax($V,$U,$N)") color magenta
+		}
+	}
+	Goto idle
+}
+
+/*
+ * roomtemp - il PUNTO DI INGRESSO: lo stesso attore di Es02, con la logica di dominio spostata nei POJO.
+ *   Misura e converte con chiamate di metodo (withobj sensor, withobj conv); ogni secondo, e a ogni
+ *   domanda, comunica la misura a tempmax; le domande gettempmax non le serve: le delega a tempmax.
+ * qak: withobj (due oggetti), delegate, forward fra attori dello stesso Context, transizione con
+ *   whenTime e whenRequest insieme, il contratto di Es02 (whenRequest, onMsg, replyTo).
+ */
+QActor roomtemp context ctxes04 withobj sensor using "es04system.domain.TempSensorMock()" withobj conv using "es04system.domain.TempConverter()" {
+	State s0 initial {
+		[# clearlog("./logs/app_es04system.log") #]          //registro vuoto a ogni avvio (vedi logback.xml)
+		delegate gettempmax to tempmax                     //le domande gettempmax vanno a tempmax
+	}
+	Goto sample
+
+	State idle { }
+	Transition t0 whenTime    1000    -&gt; sample              //una misura al secondo, anche senza domande
+	              whenRequest gettemp -&gt; measure
+
+	State sample {
+		[# val C = sensor.readCelsius() #]
+		forward tempmax -m measured : measured($C)
+	}
+	Goto idle
+
+	State measure {
+		onMsg( gettemp : gettemp(U) ) {
+			delay 300                                       //tempo di lettura del sensore (come in Es02)
+			[# val U = payloadArg(0)
+			   val C = sensor.readCelsius()                 //POJO: chiamata di metodo, nello stesso thread
+			   val T = conv.fromCelsius(C, U)               //POJO: chiamata di metodo, nello stesso thread
+			   val Client = currentMsg.msgSender() #]
+			replyTo gettemp with temp : temp($T,$U)
+			forward tempmax -m measured : measured($C)
+			[# logger.info( "actor $name in state:${currentState.stateName} | gettemp($U) da $Client -&gt; temp($T,$U)" ) #]
+			println("roomtemp | gettemp($U) da $Client -&gt; temp($T,$U)") color green
+		}
+	}
+	Goto idle
+}</pre>
+<p>Le figure prodotte dal modello: <a href="https://github.com/anatali/isss27reference/blob/main/es04system/src/main/resources/es04system_arch.svg">architettura</a>
+(con i POJO dentro gli attori e la tabella dei messaggi) ·
+<a href="https://github.com/anatali/isss27reference/tree/main/es04system/src/main/resources/es04system_states">automi degli attori</a> ·
+<a href="https://github.com/anatali/isss27reference/blob/main/es04system/src/main/resources/es04system_seq.svg">sequenza</a>.
+I POJO sono in <a href="https://github.com/anatali/isss27reference/tree/main/es04system/src/main/java/es04system/domain">src/main/java/es04system/domain</a>,
+il nanoservizio scritto in Kotlin in
+<a href="https://github.com/anatali/isss27reference/blob/main/es04system/src/main/kotlin/es04system/actors/Converter.kt">src/main/kotlin/es04system/actors/Converter.kt</a>.</p>
+<table>
+<tr><th>frase</th><th>significato</th></tr>
+<tr><td><code>ModelFor Project</code></td><td>il modello non descrive più solo il contratto (i requisiti), ma anche come è fatto l'interno: è un modello di progetto</td></tr>
+<tr><td><code>Dispatch measured : measured(C) internal</code>, <code>Request convert ... internal</code></td><td>messaggi fra attori dello stesso Context. <code>internal</code> li esclude
+ dalla descrizione del contratto (fatto <code>internalmsg</code> nel file <code>.pl</code>): è documentazione, non impedisce l'invio</td></tr>
+<tr><td><code>CodedQActor converter context ctxes04 hidden className "..."</code></td><td>un attore scritto direttamente in Kotlin: il modello ne dichiara nome, Context e
+ classe, non gli stati (sezione 5)</td></tr>
+<tr><td><code>hidden</code></td><td>l'attore riceve dispatch e request solo da attori del suo Context: da fuori è come se non esistesse (sezione 6)</td></tr>
+<tr><td><code>withobj rec using "es04system.domain.TempMaxRecorder()"</code></td><td>l'attore crea e possiede un oggetto Java, che negli stati si usa con il nome
+ <code>rec</code> (sezione 4)</td></tr>
+<tr><td><code>delegate gettempmax to tempmax</code></td><td>da qui in poi le domande <code>gettempmax</code> che arrivano a <code>roomtemp</code> sono passate a <code>tempmax</code>,
+ che risponde al cliente (sezione 6)</td></tr>
+<tr><td><code>forward tempmax -m measured : measured($C)</code></td><td>un dispatch a un attore dello stesso Context: va nella sua coda, senza rete</td></tr>
+<tr><td><code>request converter -m convert : convert($M,$U)</code>, <code>Transition t1 whenReply converted -&gt; answer</code></td><td>una domanda a un attore interno e
+ l'attesa della sua risposta: la stessa interazione che un cliente ha con il servizio</td></tr>
+<tr><td><code>Transition t0 whenTime 1000 -&gt; sample whenRequest gettemp -&gt; measure</code></td><td>in <code>idle</code> <code>roomtemp</code> attende una domanda; se
+ per un secondo non ne arrivano, misura da sé (così il massimo segue la stanza anche senza domande)</td></tr>
+</table>
+
+<h2>3. Macro e micro: dentro come fuori</h2>
+<p>Lo stesso sistema si può guardare a due scale. Alla scala <b>macro</b> c'è un servizio con un contratto: chi lo usa conosce i messaggi, non l'interno.
+Alla scala <b>micro</b> ci sono gli attori che lo compongono. Il punto di questo esempio è che alla scala micro si ritrovano gli stessi concetti della scala
+macro: anche dentro, le parti sono servizi che si parlano con request, reply e dispatch, ciascuno con la propria coda, ciascuno che elabora un messaggio
+alla volta. Un attore interno con un compito preciso e un piccolo contratto (<code>convert</code> → <code>converted</code>) è un servizio in piccolo: un
+<b>nanoservizio</b>.</p>
+<table>
+<tr><th></th><th>macro: il servizio <code>es04system</code></th><th>micro: il nanoservizio <code>converter</code></th></tr>
+<tr><td>contratto</td><td><code>gettemp</code>/<code>temp</code>, <code>gettempmax</code>/<code>tempmax</code></td><td><code>convert</code>/<code>converted</code></td></tr>
+<tr><td>chi lo usa</td><td>clienti qualsiasi, anche alieni</td><td>attori dello stesso Context (<code>hidden</code>)</td></tr>
+<tr><td>come arrivano i messaggi</td><td>dalla rete (TCP, WebSocket, CoAP), al Context, poi alla coda dell'attore</td><td>direttamente nella coda dell'attore, in memoria</td></tr>
+<tr><td>verifica del contenuto</td><td>al confine (<code>System -check</code>)</td><td>nessuna: chi chiede è già dentro, e ha già superato il confine</td></tr>
+<tr><td>una richiesta alla volta</td><td>sì</td><td>sì</td></tr>
+</table>
+<p>Ciò che cambia passando da una scala all'altra è il <i>trasporto</i> (rete o memoria) e la <i>visibilità</i> (pubblico o interno); il modo di interagire
+resta lo stesso. Per questo un nanoservizio può, in seguito, diventare un servizio a sé, in un altro Context o su un'altra macchina, cambiando il modello
+di deployment ma non il modo in cui gli altri gli parlano. È il tema di Es05 («Dentro come fuori»), che qui si anticipa.</p>
+
+<div class="fis"><b class="t">Una connessione con la fisica: la temperatura, macro e micro</b>
+Il servizio misura proprio la grandezza che illustra meglio le due scale. Alla scala macroscopica la temperatura di una stanza è un numero, e la
+termodinamica ne descrive le leggi senza nominare le molecole. Alla scala microscopica la stanza è fatta di molecole in moto, e la temperatura è legata
+all'energia cinetica media del loro moto disordinato. La descrizione microscopica non smentisce quella macroscopica: la spiega, e le leggi macroscopiche
+restano valide. Allo stesso modo la descrizione interna di <code>es04system</code> (attori, POJO, messaggi interni) non cambia il contratto: lo realizza,
+e il contratto resta valido (lo verificano i test di Es02, sezione 8).</div>
+
+<div class="nota"><b class="t">Nanoservizio</b>
+Il termine indica qui un attore interno con un compito ristretto e un contratto fatto di pochi messaggi, raggiungibile solo dagli altri attori dello
+stesso Context. Rispetto a un microservizio non ha un processo, una porta, una rete propri: vive nel processo del Context e comunica attraverso le code in
+memoria. Il termine non ha una definizione standard; si usa per sottolineare la continuità con i (micro)servizi.</div>
+
+<h2>4. Gli algoritmi negli oggetti: POJO e withobj</h2>
+<p>In Es02 la lettura del sensore e la conversione erano righe di Kotlin dentro il modello. Qui sono tre classi Java, nel pacchetto
+<code>es04system.domain</code>:</p>
+<table>
+<tr><th>POJO</th><th>che cosa fa</th><th>stato</th><th>chi lo usa</th></tr>
+<tr><td><code>TempSensorMock</code></td><td><code>readCelsius()</code>: la temperatura della stanza, simulata (la formula di Es02)</td><td>nessuno</td><td><code>roomtemp</code></td></tr>
+<tr><td><code>TempConverter</code></td><td><code>fromCelsius(c, unit)</code>: la conversione, arrotondata a un decimale</td><td>nessuno: è una funzione pura</td>
+ <td><code>roomtemp</code> (chiamata di metodo) e <code>converter</code> (che la offre a messaggi)</td></tr>
+<tr><td><code>TempMaxRecorder</code></td><td><code>record(c)</code>, <code>max()</code>, <code>count()</code></td><td>sì: il massimo e il numero di misure</td><td>solo <code>tempmax</code></td></tr>
+</table>
+<p>La clausola <code>withobj sensor using "es04system.domain.TempSensorMock()"</code> fa creare l'oggetto all'attore, una volta, quando l'attore nasce: il
+generatore scrive nel codice dell'attore <code>val sensor = es04system.domain.TempSensorMock()</code>, e negli stati l'oggetto si usa per nome
+(<code>sensor.readCelsius()</code>). L'oggetto vive dentro l'attore; le sue chiamate sono chiamate di metodo, sincrone, eseguite dal flusso dell'attore.</p>
+<p>Tre vantaggi. Il modello si accorcia e parla di interazioni, non di calcoli. Gli algoritmi si provano da soli, con test unitari veloci e senza rete
+(<code>PojoTest</code>, sezione 13). E il sensore simulato si sostituisce con uno vero (in prospettiva IoT, un sensore collegato a un Raspberry Pi)
+cambiando solo la classe nella clausola <code>withobj</code>: gli attori non se ne accorgono.</p>
+
+<div class="nota"><b class="t">POJO, mock object</b>
+POJO (<i>Plain Old Java Object</i>) indica una classe Java ordinaria, che non dipende da un framework (qui: da qak). Un <i>mock object</i> è un oggetto che
+imita un componente reale (un sensore, un servizio) offrendo gli stessi metodi con un comportamento simulato: permette di sviluppare e provare il resto del
+sistema prima di avere il componente vero.</div>
+
+<h2>5. Lo stesso algoritmo come nanoservizio: il CodedQActor converter</h2>
+<p><code>converter</code> offre l'algoritmo di <code>TempConverter</code> a messaggi. È un <code>CodedQActor</code>: un attore scritto direttamente in Kotlin,
+perché non ha bisogno di un automa (ha un solo comportamento). Il cuore della classe:</p>
+<pre>class Converter(name: String, scope: CoroutineScope, isconfined: Boolean = false, isdynamic: Boolean = false) :
+        ActorBasic(name, scope, confined = isconfined, dynamically = isdynamic) {
+    private val conv = TempConverter()                     //il POJO: l'attore e' un involucro a messaggi intorno a lui
+    override suspend fun actorBody(msg: IApplMessage) {   //chiamato per ogni messaggio, uno alla volta
+        ...                                                //convert(C,U): C e U dal contenuto, con tuProlog
+        val v = conv.fromCelsius(c, u)
+        addValueToRequestMap(msg.msgId(), msg)
+        answer("convert", "converted", "converted($v,$u)")
+    }
+}</pre>
+<p>Lo stesso algoritmo è quindi raggiungibile in due modi, e il sistema li usa entrambi: <code>roomtemp</code> chiama il POJO, <code>tempmax</code> chiede a
+<code>converter</code>.</p>
+<table>
+<tr><th></th><th>chiamata di metodo (POJO in <code>withobj</code>)</th><th>messaggio (nanoservizio)</th></tr>
+<tr><td>chi lo può usare</td><td>solo l'attore che possiede l'oggetto</td><td>qualunque attore del Context (e, togliendo <code>hidden</code>, anche da fuori)</td></tr>
+<tr><td>come</td><td>sincrona: il chiamante attende il risultato, nel suo flusso</td><td>asincrona: la richiesta va nella coda di <code>converter</code>; il chiamante attende
+ la risposta in uno stato (<code>whenReply</code>), e intanto gli altri messaggi che riceve sono accantonati</td></tr>
+<tr><td>costo</td><td>una chiamata: nanosecondi</td><td>un messaggio in memoria: dell'ordine di 0,1 µs (sezione 7); senza rete</td></tr>
+<tr><td>se l'algoritmo ha un errore grave</td><td>l'eccezione arriva al chiamante</td><td>resta dentro <code>converter</code> (che la intercetta e la registra)</td></tr>
+<tr><td>dove può stare</td><td>nello stesso processo del chiamante</td><td>ovunque, cambiando il modello: un altro Context, un'altra macchina</td></tr>
+</table>
+<p>Per un algoritmo senza stato come la conversione, la chiamata diretta è la scelta più semplice. Il nanoservizio serve quando l'algoritmo deve essere
+condiviso, sostituito o spostato senza toccare chi lo usa; e, come si vede nella sezione 7, quando l'oggetto ha uno stato.</p>
+
+<div class="nota"><b class="t">CodedQActor e ActorBasic</b>
+Gli attori descritti con stati e transizioni sono generati come sottoclassi di <code>ActorBasicFsm</code>. Un <code>CodedQActor</code> è una classe scritta a
+mano, di solito sottoclasse di <code>ActorBasic</code>: l'infrastruttura le consegna i messaggi uno alla volta chiamando <code>actorBody</code>. Il
+costruttore deve avere la forma <code>(nome, scope, confined, dynamic)</code>, che l'infrastruttura usa quando crea gli attori dichiarati nel modello.</div>
+
+<h2>6. Delegare: il nanoservizio tempmax</h2>
+<p>La domanda nuova, <code>gettempmax</code>, non la serve <code>roomtemp</code>. Nello stato iniziale <code>roomtemp</code> esegue
+<code>delegate gettempmax to tempmax</code>: da quel momento, quando una domanda <code>gettempmax</code> arriva nella sua coda, l'infrastruttura la passa a
+<code>tempmax</code>, con il riferimento alla connessione del cliente. Il percorso di una domanda:</p>
+<ol>
+ <li>il cliente invia <code>gettempmax(kelvin)</code> a <code>roomtemp</code>; il Context ne verifica il contenuto (<code>where "unita(U)"</code>);</li>
+ <li>la domanda entra nella coda di <code>roomtemp</code>, che la passa a <code>tempmax</code> senza elaborarla;</li>
+ <li><code>tempmax</code> legge il massimo in gradi Celsius dal proprio <code>TempMaxRecorder</code> e chiede a <code>converter</code>
+     <code>convert(21.4,kelvin)</code>;</li>
+ <li><code>converter</code> risponde <code>converted(294.6,kelvin)</code>;</li>
+ <li><code>tempmax</code> risponde al cliente <code>tempmax(294.6,kelvin,N)</code>, sulla connessione da cui la domanda era arrivata.</li>
+</ol>
+<p>Il cliente non sa nulla di <code>tempmax</code> e <code>converter</code>, e non può rivolgersi a loro: sono <code>hidden</code>. Una domanda inviata
+direttamente a <code>tempmax</code> o a <code>converter</code> riceve, dopo circa 5 s di tentativi, <code>requestfailed(ID,unknowndest)</code>, la stessa
+risposta che riceverebbe per un attore inesistente (test 5). L'interno resta un dettaglio che si può cambiare.</p>
+<p>Una prova mostra un limite della delega. Con 5 clienti che chiedono <code>gettemp</code> insieme e un sesto che, subito dopo, chiede <code>gettempmax</code>,
+il sesto ha atteso 1068 ms, contro gli 8 ms di una domanda <code>gettempmax</code> con il servizio libero. La delega avviene quando <code>roomtemp</code> preleva
+la domanda dalla propria coda, cioè dopo le letture già in attesa (300 ms ciascuna). L'attore di ingresso resta un punto di passaggio obbligato: se fa un
+lavoro lento, rallenta anche le domande che non lo riguardano (sezione 9).</p>
+
+<h2>7. Sostituire un POJO con un attore: la concorrenza</h2>
+<p>Il massimo è uno <b>stato</b>: ogni misura lo può cambiare, e chi chiede il massimo lo legge. Le misure le fa <code>roomtemp</code>, le domande le serve
+<code>tempmax</code>. Se i due attori usassero lo stesso oggetto <code>TempMaxRecorder</code> (ad esempio un oggetto condiviso del Context, <code>commonObj</code>),
+lo userebbero da due flussi di esecuzione diversi, potenzialmente nello stesso istante: in qak gli attori sono eseguiti da un insieme di thread, e due
+attori diversi possono lavorare in parallelo.</p>
+<p>Il problema è in <code>record()</code>: <code>count++</code> sembra un'operazione, ma sono tre passi (leggi <code>count</code>, somma 1, scrivi
+<code>count</code>). Se due thread leggono lo stesso valore prima che uno dei due abbia scritto, uno dei due aggiornamenti va perso. Il programma
+<code>es04system.demo.ShareVsOwn</code> lo mostra: 2 produttori registrano un milione di misure ciascuno nello stesso oggetto. Tre esecuzioni consecutive:</p>
+<table>
+<tr><th></th><th>misure registrate (su 2 000 000)</th><th>perse</th><th>tempo</th></tr>
+<tr><td>oggetto condiviso, 1ª esecuzione</td><td>2 000 000</td><td>0</td><td>34 ms</td></tr>
+<tr><td>oggetto condiviso, 2ª esecuzione</td><td>1 947 487</td><td>52 513</td><td>26 ms</td></tr>
+<tr><td>oggetto condiviso, 3ª esecuzione</td><td>1 268 140</td><td>731 860</td><td>8 ms</td></tr>
+<tr><td>oggetto posseduto da un attore (tre esecuzioni)</td><td>2 000 000</td><td>0</td><td>160–300 ms</td></tr>
+</table>
+<p>Il risultato dell'oggetto condiviso cambia da un'esecuzione all'altra, e a volte è giusto (nella prima, un thread aveva quasi finito prima che l'altro
+partisse): per questo un errore del genere può sfuggire ai test e comparire in esercizio. Si può rimediare proteggendo l'oggetto (<code>synchronized</code>,
+lock), ma bisogna ricordarsene in ogni punto in cui lo si usa, e lock sbagliati portano a blocchi reciproci (<i>deadlock</i>).</p>
+<p>Il modello fa un'altra scelta: l'oggetto appartiene a <b>un solo attore</b>, <code>tempmax</code>. Chi vuole registrare una misura gli manda un messaggio
+(<code>measured</code>); chi vuole il massimo gli manda una domanda. <code>tempmax</code> preleva i messaggi dalla propria coda uno alla volta, quindi l'oggetto
+è usato da un solo flusso di esecuzione: il problema è eliminato alla radice, per costruzione, senza lock. Nella seconda metà di <code>ShareVsOwn</code> gli
+stessi 2 produttori mandano le misure a un attore costruito come quelli di qak (una coroutine con una coda, <code>Channel</code>, di capacità 400): nessuna misura
+persa, in tre esecuzioni su tre (lo verifica anche <code>PojoTest</code>, test 4).</p>
+<p>Il prezzo è il tempo: circa 80 ns per misura (160 ms per due milioni) contro pochi nanosecondi della chiamata diretta. È il costo di mettere un oggetto in
+una coda e prelevarlo, tutto in memoria: dentro un Context un messaggio passa da un attore all'altro come riferimento a un oggetto, senza rete, senza
+trasformarlo in testo. Per confronto, una domanda <code>gettempmax</code> dal cliente al servizio, su TCP sulla stessa macchina, richiede circa 8 ms: cento
+mila volte di più.</p>
+<table>
+<tr><th>l'oggetto</th><th>scelta</th><th>esempio</th></tr>
+<tr><td>senza stato (funzione pura)</td><td>POJO, anche usato da più attori: non c'è nulla da proteggere</td><td><code>TempConverter</code>, <code>TempSensorMock</code></td></tr>
+<tr><td>con stato, usato da un solo attore</td><td>POJO in <code>withobj</code>: l'attore lo usa un messaggio alla volta</td><td><code>TempMaxRecorder</code> in <code>tempmax</code></td></tr>
+<tr><td>con stato, che serve a più attori</td><td>un attore che lo possiede, e messaggi per usarlo; non un oggetto condiviso</td><td><code>tempmax</code> per <code>roomtemp</code> e per i
+ clienti</td></tr>
+</table>
+
+<div class="nota"><b class="t">Thread, condizione di corsa</b>
+Un <i>thread</i> è un flusso di esecuzione; un programma può averne molti, eseguiti in parallelo su più processori o alternati su uno solo. Si ha una
+<i>condizione di corsa</i> (<i>race condition</i>) quando il risultato dipende dall'ordine, non prevedibile, in cui due thread eseguono i passi di
+un'operazione su dati comuni. Gli attori la evitano perché ciascuno ha dati propri e li usa da un solo flusso; i dati si scambiano con messaggi, non si
+condividono. È il principio «non comunicare condividendo memoria; condividi memoria comunicando».</div>
+
+<h2>8. Un modello che cresce in modo monotono</h2>
+<p><code>es04system</code> si ottiene da <code>es02system</code> in tre passi. Ognuno aggiunge qualcosa al modello e nessuno toglie qualcosa al contratto.</p>
+<table>
+<tr><th>passo</th><th>che cosa si aggiunge</th><th>contratto</th><th>verifica</th></tr>
+<tr><td>Es02</td><td>un attore, tutto dentro</td><td><code>gettemp</code>/<code>temp</code></td><td>Es02systemTest (3 test)</td></tr>
+<tr><td>1. oggetti</td><td>i POJO <code>TempSensorMock</code> e <code>TempConverter</code>; <code>withobj</code> in <code>roomtemp</code></td><td>invariato</td>
+ <td>gli stessi 3 test, più i test dei POJO</td></tr>
+<tr><td>2. nanoservizio</td><td><code>converter</code> (<code>CodedQActor</code>, <code>hidden</code>) e i messaggi <code>convert</code>/<code>converted</code></td><td>invariato</td>
+ <td>come sopra</td></tr>
+<tr><td>3. delega</td><td><code>tempmax</code> con <code>TempMaxRecorder</code>, <code>measured</code>, <code>delegate</code>, la misura periodica</td><td>più <code>gettempmax</code>/<code>tempmax</code></td>
+ <td>più i test 4 e 5</td></tr>
+</table>
+<p>Monotono qui significa che l'insieme dei messaggi del contratto, e delle affermazioni verificate dai test, può solo crescere. L'interno invece può
+cambiare liberamente: ciò che lo protegge è che i test guardano il servizio da fuori. I test 1, 2, 3 di <code>Es04systemTest</code> sono quelli di
+<code>Es02systemTest</code>, copiati senza modifiche (cambiano solo porta, nome del Context e nome del registro), e passano. Se un passo li avesse fatti
+fallire, avrebbe cambiato il contratto: una decisione da prendere con il committente, non un effetto collaterale.</p>
+
+<div class="fis"><b class="t">Una connessione con la fisica: il principio di corrispondenza</b>
+Quando una teoria fisica ne estende un'altra, deve riprodurne i risultati là dove la vecchia funzionava: la meccanica relativistica, per velocità piccole
+rispetto a quella della luce, dà le stesse previsioni della meccanica di Newton. È una forma di crescita monotona: la nuova teoria spiega di più, ma non
+smentisce le previsioni già verificate. I test di Es02 hanno qui lo stesso ruolo delle misure già fatte: il modello nuovo deve continuare a superarli.</div>
+
+<h2>9. Problemi rimandati</h2>
+<table>
+<tr><th>tema</th><th>domanda</th></tr>
+<tr><td>il punto di ingresso</td><td><code>roomtemp</code> legge il sensore (300 ms) e intanto le domande delegate aspettano (sezione 6). Conviene un passo ulteriore, ancora
+ monotono: anche la lettura passa a un nanoservizio, e l'attore di ingresso si limita a smistare?</td></tr>
+<tr><td>da quando</td><td>Il massimo è «dall'avvio»: un riavvio lo azzera. Serve conservarlo (persistenza)? Serve un massimo del giorno, con un azzeramento?</td></tr>
+<tr><td>quando</td><td>La risposta dovrebbe dire anche l'istante in cui il massimo è stato misurato?</td></tr>
+<tr><td>misure perse</td><td>Il massimo considera solo le misure fatte (una al secondo e a ogni domanda): un picco breve fra due misure sfugge. Che frequenza serve?</td></tr>
+<tr><td>dipendenze interne</td><td>Se <code>converter</code> non rispondesse, <code>tempmax</code> resterebbe in attesa per sempre (in <code>askconversion</code> manca una scadenza).
+ Che cosa deve rispondere il servizio?</td></tr>
+</table>
+
+<h2>10. Problema tecnologico</h2>
+<p>Strutturare l'interno di un servizio senza cambiarne il contratto: separare gli algoritmi (oggetti) dalle interazioni (attori), e affidare lo stato
+condiviso a un attore invece che a un oggetto comune. La comunicazione fra le parti interne usa gli stessi tipi di messaggio della comunicazione fra servizi,
+ma passa per le code in memoria: efficiente, e senza i problemi di concorrenza della memoria condivisa.</p>
+
+<h2>11. Problema di processo</h2>
+<p>Il modello evolve per passi, ciascuno verificato dagli stessi test di prima più quelli nuovi. La struttura interna è una decisione di progetto
+(<code>ModelFor Project</code>), che resta libera finché il contratto è protetto dai test. Ogni passo è un commit, e la storia del repository racconta
+l'evoluzione del modello.</p>
+
+<h2>12. Che cosa chiedere all'AI</h2>
+<ul>
+ <li>dato il modello di Es02, individuare gli algoritmi da spostare in oggetti e scriverne i POJO con i loro test unitari;</li>
+ <li>per ogni oggetto, dire se ha stato e chi lo usa, e proporre di conseguenza POJO in <code>withobj</code> o attore (tabella della sezione 7);</li>
+ <li>proporre il passo successivo di una scomposizione e verificare, con i test esistenti, che il contratto non cambi;</li>
+ <li>trovare nel codice gli oggetti con stato usati da più thread (una revisione utile anche fuori da qak);</li>
+ <li>stimare, dai tempi di ciascun attore, dove si formano le code (come la domanda delegata della sezione 6).</li>
+</ul>
+
+<h2>13. Verifica</h2>
+<table>
+<tr><th>affermazione</th><th>test</th></tr>
+<tr><td>il contratto di Es02 vale invariato</td><td><code>Es04systemTest</code> t1, t2, t3: quelli di <code>Es02systemTest</code></td></tr>
+<tr><td>a <code>gettempmax(U)</code> risponde <code>tempmax(T,U,N)</code>, da <code>tempmax</code>: un massimo mai minore delle letture ricevute, <code>N</code> che cresce, coerenza fra
+ le unità; il vincolo <code>where</code> è verificato al confine</td><td><code>t4_ilMassimoEUnaDomandaNuova</code></td></tr>
+<tr><td>i nanoservizi non sono raggiungibili da fuori</td><td><code>t5_iNanoserviziNonSonoRaggiungibiliDaFuori</code></td></tr>
+<tr><td>le conversioni e il massimo sono corretti, da soli</td><td><code>PojoTest</code> t1, t2, t3</td></tr>
+<tr><td>un oggetto con stato posseduto da un attore non perde aggiornamenti, anche con più produttori</td><td><code>PojoTest</code> t4</td></tr>
+</table>
+<p>Esecuzione: <code>gradlew test</code> (circa 13 s, di cui 5 per la risposta ai nanoservizi hidden). Il programma <code>es04system.demo.ShareVsOwnKt</code>
+mostra il caso dell'oggetto condiviso, che non si può verificare con un test perché il suo risultato cambia a ogni esecuzione.</p>
+
+<h2>14. Un cliente alieno: CallerEs04system</h2>
+<p><code>src/main/java/callers/CallerEs04system.java</code> (<a href="https://github.com/anatali/isss27reference/blob/main/es04system/src/main/java/callers/CallerEs04system.java">sorgente</a>)
+è il cliente di Es02 con porta e nomi di es04system, più due parti: <code>massimo</code> (<code>gettempmax</code> nelle tre unità; si vede che risponde
+<code>tempmax</code>) e <code>interni</code> (domande dirette a <code>tempmax</code> e <code>converter</code>, rifiutate con <code>unknowndest</code>). Funziona
+con TCP, WebSocket e CoAP; con CoAP anche la domanda delegata riceve la risposta, nella risposta CoAP.</p>
+<pre>java callers.CallerEs04system                          menu; tutte le parti
+java callers.CallerEs04system tcp massimo              solo il massimo
+java callers.CallerEs04system ws interni               solo le domande ai nanoservizi
+java callers.CallerEs04system coap concorrenti 8       solo i clienti contemporanei, N = 8</pre>
+
+<h2>15. Rilascio</h2>
+<p>Come in Es02: dopo <code>gradlew distTar</code>, <code>docker build -t es04system:1.0 .</code> e
+<code>docker run -d -p 8050:8050 -p 8050:8050/udp es04system:1.0</code>. I POJO e il <code>CodedQActor</code> sono nel jar del servizio: l'immagine contiene un
+solo processo, come prima. È la differenza con un'architettura a microservizi: i nanoservizi non si rilasciano separatamente.</p>
+
+<script>
+(function(){
+  var t = document.getElementById("livetemp"), m = document.getElementById("livemax");
+  if( location.protocol.indexOf("http") !== 0 ){
+    t.textContent = m.textContent = "non disponibile: la scheda è aperta come file, non servita dal sistema.";
+    return;
+  }
+  /* due domande sulla stessa connessione WebSocket: le risposte arrivano sulla stessa connessione */
+  try{
+    var ws = new WebSocket("ws://" + location.host + "/");
+    ws.onopen = function(){
+      ws.send("msg(gettemp,request,es04systempage,roomtemp,gettemp(celsius),1)");
+      ws.send("msg(gettempmax,request,es04systempage,roomtemp,gettempmax(celsius),2)");
+    };
+    ws.onmessage = function(e){
+      var s = String(e.data), r;
+      if( (r = /^msg\(temp,reply,([^,]*),[^,]*,(.*),\d+\)\s*$/.exec(s)) )    t.textContent = r[2] + " (da " + r[1] + ")";
+      if( (r = /^msg\(tempmax,reply,([^,]*),[^,]*,(.*),\d+\)\s*$/.exec(s)) ) m.textContent = r[2] + " (da " + r[1] + ")";
+    };
+    ws.onerror = function(){ t.textContent = m.textContent = "WebSocket non disponibile"; };
+  }catch(e){ t.textContent = "errore: " + e; }
+})();
+</script>
+</body>
+</html>

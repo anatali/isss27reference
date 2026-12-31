@@ -6,8 +6,7 @@ request( gettemp, gettemp(U) ). %temperatura corrente della stanza nell'unita' U
 msgcheck( gettemp, gettemp(U) ) :- unita(U).
 reply( temp, temp(T,U) ). %%for gettemp | T: valore della temperatura nell'unita' U
 %%--- CHECK RULES: predicati di supporto per le clausole where (solo per il motore di MsgCheck)
-%%| 	%atom(U): una variabile NON e' un'unita'
-%%| 	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).
+%%| 	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).    %atom(U): una variabile NON e' un'unita'
 %%--- CONTEXT INFO: msgdoc/2 replyfor/2 internalmsg/1
 msgdoc( gettemp, 'temperatura corrente della stanza nell`unita` U: celsius | fahrenheit | kelvin' ).
 replyfor( temp, gettemp ).

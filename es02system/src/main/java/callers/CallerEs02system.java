@@ -130,7 +130,8 @@ public class CallerEs02system {
 			CommUtils.outred(NAME + " | " + cliente + " | nessuna risposta (" + e.errore + ") dopo " + e.ms + " ms");
 		else
 			CommUtils.outmagenta(NAME + " | " + cliente + " | " + e.risposta.msgContent()
-					+ "  da=" + e.risposta.msgSender() + "  destinatario=" + e.risposta.msgReceiver() + "  dopo " + e.ms + " ms");
+					+ "  da=" + e.risposta.msgSender() + "  destinatario=" + e.risposta.msgReceiver() 
+					+ "  dopo " + e.ms + " ms");
 	}
 
 	private void titolo(String t) { CommUtils.outyellow(NAME + " | ---------- " + t + " ----------"); }
@@ -165,8 +166,8 @@ public class CallerEs02system {
 		CommUtils.outblue(NAME + " | protocollo " + p);
 		try {
 			if (parte.equals("tutte") || parte.equals("singola"))     caller.singola();
-			if (parte.equals("tutte") || parte.equals("concorrenti")) caller.concorrenti(n);
-			if (parte.equals("tutte") || parte.equals("errate"))      caller.errate();
+//			if (parte.equals("tutte") || parte.equals("concorrenti")) caller.concorrenti(n);
+//			if (parte.equals("tutte") || parte.equals("errate"))      caller.errate();
 		} catch (Exception e) {
 			CommUtils.outred(NAME + " | errore: " + e.getMessage());
 		}
