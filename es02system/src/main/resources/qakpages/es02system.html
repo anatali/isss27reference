@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Es02 – Una domanda: la temperatura della stanza</title>
+<style>
+ body{font-family:Georgia,"Times New Roman",serif;max-width:56em;margin:2em auto;padding:0 1.2em;color:#111;background:#fff;line-height:1.5}
+ h1{font-size:1.45em;border-bottom:2px solid #333;padding-bottom:.2em}
+ h2{font-size:1.15em;margin-top:2em;border-bottom:1px solid #999}
+ h3{font-size:1.02em;margin:1.4em 0 .4em}
+ code,pre{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+ pre{background:#f6f6f6;border:1px solid #ccc;padding:.6em .8em;overflow-x:auto;line-height:1.3}
+ table{border-collapse:collapse;margin:.8em 0;font-size:.92em;width:100%}
+ th,td{border:1px solid #999;padding:.3em .5em;vertical-align:top;text-align:left}
+ th{background:#eee}
+ .nota{border-left:4px solid #557;background:#f3f4f9;padding:.5em .9em;margin:1em 0;font-size:.93em}
+ .nota b.t{display:block;margin-bottom:.2em}
+ .meta{font-size:.9em;color:#444}
+ #live{border:1px solid #bbb;padding:.5em .9em;font-size:.92em}
+</style>
+</head>
+<body>
+<h1>Es02 – Una domanda: la temperatura della stanza</h1>
+<p class="meta">Il sistema qak attraverso esempi · percorso base · livello 1: le interazioni elementari<br>
+Modello: <a href="https://github.com/anatali/isss27reference/blob/main/es02system/src/es02system.qak">es02system/src/es02system.qak</a>
+(collegamento al ramo <code>main</code>: dopo il push va sostituito con il permalink al commit) ·
+progetto: <a href="https://github.com/anatali/isss27reference/tree/main/es02system">isss27reference/es02system</a> ·
+esempio precedente: <a href="https://github.com/anatali/isss27reference/tree/main/es01system">es01system</a></p>
+
+<h2>1. Da fuori</h2>
+<p>Su <code>localhost:8030</code> c'è un servizio <code>roomtemp</code> che risponde a una <b>domanda</b>: qual è la temperatura della stanza adesso, nell'unità di
+misura che chiedo?</p>
+<table>
+<tr><th></th><th>messaggio</th><th>significato</th></tr>
+<tr><td>domanda</td><td><code>msg(gettemp,request,&lt;cliente&gt;,roomtemp,gettemp(U),N)</code></td><td>temperatura corrente della stanza nell'unità <code>U</code>:
+ <code>celsius</code> | <code>fahrenheit</code> | <code>kelvin</code></td></tr>
+<tr><td>risposta</td><td><code>msg(temp,reply,roomtemp,&lt;cliente&gt;,temp(T,U),M)</code></td><td><code>T</code>: valore della temperatura nell'unità <code>U</code></td></tr>
+<tr><td>rifiuto</td><td><code>msg(requestfailed,reply,ctxes02,&lt;cliente&gt;,requestfailed(gettemp,CAUSA),M)</code></td><td>la domanda non rispetta il contratto (sezione 3);
+ risponde il Context, non l'attore</td></tr>
+</table>
+<p>A differenza dei comandi di Es01, ogni domanda ha una risposta, e la risposta è destinata solo a chi ha fatto la domanda.</p>
+
+<div id="live">Una richiesta fatta ora da questa pagina: <span id="liveanswer">(in attesa)</span></div>
+
+<div class="nota"><b class="t">Request e Reply</b>
+Una <code>Request</code> è una domanda con un destinatario esplicito, alla quale il destinatario si impegna a rispondere con una <code>Reply</code>. La clausola
+<code>for gettemp</code> nella dichiarazione della risposta lega le due: <code>temp</code> è la risposta di <code>gettemp</code>. Anche la domanda viaggia in modo asincrono:
+chi la invia può aspettare la risposta (come fa il cliente di questo esempio) oppure continuare e riceverla più tardi.</div>
+
+<h2>2. Da dentro</h2>
+<pre>System -check es02system
+ModelFor Requirements: es02system
+
+Request gettemp : gettemp(U)  where "unita(U)"  "temperatura corrente della stanza nell'unita' U: celsius | fahrenheit | kelvin"
+Reply   temp    : temp(T,U) for gettemp         "T: valore della temperatura nell'unita' U"
+
+CheckRules [#
+	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).    %atom(U): una variabile NON e' un'unita'
+#]
+
+Context ctxes02 ip [host="localhost" port=8030]
+
+QActor roomtemp context ctxes02 {
+	State s0 initial {
+		[# clearlog("./logs/app_es02system.log") #]      //registro vuoto a ogni avvio (vedi logback.xml)
+	}
+	Goto idle
+
+	State idle {
+		println("roomtemp | in attesa di richieste") color blue
+	}
+	Transition t0 whenRequest gettemp -&gt; measure     //la SELEZIONE del messaggio: solo per identificatore
+
+	State measure {
+		onMsg( gettemp : gettemp(U) ) {                 //l'ACQUISIZIONE del contenuto: U = payloadArg(0)
+			delay 300                                      //tempo di lettura del sensore (simulato)
+			[# val U = payloadArg(0)
+			   val C = 20.0 + 1.5*Math.sin(System.currentTimeMillis()/5000.0)    //gradi Celsius
+			   val V = when( U ){ "fahrenheit" -&gt; C*9/5 + 32
+			                      "kelvin"     -&gt; C + 273.15
+			                      else         -&gt; C }
+			   val T = Math.round( V * 10 ) / 10.0
+			   val Client = currentMsg.msgSender() #]
+			replyTo gettemp with temp : temp($T,$U)
+			[# logger.info( "actor $name in state:${currentState.stateName} | gettemp($U) da $Client -&gt; temp($T,$U)" ) #]
+			println("roomtemp | gettemp($U) da $Client -&gt; temp($T,$U)") color green
+		}
+	}
+	Goto idle
+}</pre>
+<table>
+<tr><th>frase</th><th>significato</th></tr>
+<tr><td><code>System -check</code></td><td>attiva nel Context il controllo dei messaggi che arrivano da fuori (sezione 3)</td></tr>
+<tr><td><code>Request gettemp : gettemp(U) where "unita(U)"</code>, <code>Reply temp : temp(T,U) for gettemp</code></td><td>il contratto: la domanda, con un vincolo sul suo
+ contenuto, e la sua risposta</td></tr>
+<tr><td><code>CheckRules [# unita(U) :- ... #]</code></td><td>il predicato Prolog usato dalla clausola <code>where</code>: le unità ammesse</td></tr>
+<tr><td><code>Transition t0 whenRequest gettemp -&gt; measure</code></td><td>la <b>selezione</b> del messaggio: nello stato <code>idle</code> l'attore attende una domanda
+ <code>gettemp</code>, riconosciuta dal solo identificatore</td></tr>
+<tr><td><code>onMsg( gettemp : gettemp(U) ) { ... }</code></td><td>l'<b>acquisizione</b> del contenuto: il blocco si esegue se il contenuto del messaggio corrente si unifica con
+ <code>gettemp(U)</code>; dentro il blocco <code>payloadArg(0)</code> è il valore di <code>U</code></td></tr>
+<tr><td><code>delay 300</code></td><td>simula il tempo di lettura di un sensore: rende visibile che le richieste vengono servite una alla volta</td></tr>
+<tr><td><code>[# val U = ... val T = ... #]</code></td><td>la temperatura, simulata: oscilla lentamente fra 18,5 e 21,5 gradi Celsius in funzione del tempo (così che domande
+ fatte in momenti diversi ricevano valori diversi) ed è convertita nell'unità chiesta</td></tr>
+<tr><td><code>replyTo gettemp with temp : temp($T,$U)</code></td><td>la risposta alla domanda in corso. <code>$T</code> e <code>$U</code> inseriscono nel contenuto i valori delle variabili
+ Kotlin <code>T</code> e <code>U</code></td></tr>
+<tr><td><code>[# logger.info(...) #]</code></td><td>scrive nel registro chi ha chiesto e che cosa ha ricevuto (sezione 5)</td></tr>
+<tr><td><code>Goto idle</code></td><td>finita la risposta, l'attore torna ad attendere la domanda successiva</td></tr>
+</table>
+
+<h2>3. Il contenuto della domanda: l'unità di misura</h2>
+<p>Nella prima versione di questo esempio la domanda era <code>gettemp(X)</code> e l'argomento <code>X</code> veniva ignorato, come il contenuto dei comandi di Es01. Qui
+l'argomento ha un significato: è l'<b>unità di misura</b> in cui il cliente vuole la temperatura. Il contenuto della domanda diventa parte del contratto, e allora due
+cose vanno distinte.</p>
+
+<h3>Selezione e acquisizione</h3>
+<table>
+<tr><th></th><th>frase</th><th>che cosa fa</th></tr>
+<tr><td><b>selezione</b></td><td><code>Transition t0 whenRequest gettemp -&gt; measure</code></td><td>sceglie <i>quale</i> messaggio elaborare, in base al solo identificatore
+ <code>gettemp</code>; il contenuto non conta</td></tr>
+<tr><td><b>acquisizione</b></td><td><code>onMsg( gettemp : gettemp(U) ) { ... }</code></td><td>estrae <i>che cosa</i> il messaggio contiene: unifica il contenuto con
+ <code>gettemp(U)</code> e rende disponibile <code>U</code> (<code>payloadArg(0)</code>)</td></tr>
+</table>
+<p><code>onMsg</code> non sceglie il messaggio: quando lo stato <code>measure</code> inizia, il messaggio è già stato scelto dalla transizione. Se il contenuto non si unifica con
+<code>gettemp(U)</code>, il blocco semplicemente non viene eseguito, e la domanda resta senza risposta.</p>
+
+<h3>Senza controllo</h3>
+<p>Che cosa succede se un cliente chiede un'unità che il servizio non conosce, o invia un contenuto di altra forma? Prova fatta con il sistema in esecuzione, togliendo il
+controllo (il fatto <code>contentcheck.</code> dal file <code>.pl</code>):</p>
+<table>
+<tr><th>domanda</th><th>esito senza controllo</th></tr>
+<tr><td><code>gettemp(celsius)</code>, <code>gettemp(fahrenheit)</code>, <code>gettemp(kelvin)</code></td><td>risposte corrette</td></tr>
+<tr><td><code>gettemp(rankine)</code></td><td><code>temp(18.6,rankine)</code>: <b>risposta sbagliata</b>. Il valore è in gradi Celsius (il ramo <code>else</code> della conversione),
+ ma è presentato come gradi Rankine</td></tr>
+<tr><td><code>gettemp(1)</code></td><td><code>temp(18.5,1)</code>: una risposta priva di senso</td></tr>
+<tr><td><code>gettemp(a,b)</code>, <code>temperatura</code></td><td>nessuna risposta: il contenuto non si unifica con <code>gettemp(U)</code>, il blocco di <code>onMsg</code> non viene eseguito.
+ Il cliente aspetta fino alla sua scadenza</td></tr>
+</table>
+<p>Il servizio non sbaglia il calcolo: è il contratto che non dice quali unità sono ammesse. E una domanda che resta senza risposta è peggio di una risposta di errore:
+il cliente non sa che cosa è successo, e l'infrastruttura conserva una domanda in sospeso a cui nessuno risponderà.</p>
+
+<h3>Il contratto verificato al confine</h3>
+<p>Tre frasi del modello rendono il contratto verificabile:</p>
+<pre>System -check es02system
+Request gettemp : gettemp(U)  where "unita(U)"  "..."
+CheckRules [#
+	unita(U) :- atom(U), member(U, [celsius, fahrenheit, kelvin]).
+#]</pre>
+<p>Con <code>-check</code> il Context controlla ogni domanda che arriva da fuori, prima di consegnarla all'attore: il contenuto deve unificarsi con <code>gettemp(U)</code> e deve
+valere la clausola <code>where</code>, cioè <code>unita(U)</code>, il predicato definito in <code>CheckRules</code>. Una domanda che non rispetta il contratto riceve subito, dal
+Context, la risposta <code>requestfailed(gettemp,CAUSA)</code>:</p>
+<table>
+<tr><th>domanda</th><th>risposta (dal Context <code>ctxes02</code>, in circa 10 ms)</th><th>perché</th></tr>
+<tr><td><code>gettemp(rankine)</code></td><td><code>requestfailed(gettemp,badvalue('gettemp(U)'))</code></td><td>la forma è giusta, ma <code>unita(rankine)</code> è falso</td></tr>
+<tr><td><code>gettemp(1)</code></td><td><code>requestfailed(gettemp,badvalue('gettemp(U)'))</code></td><td>un numero non è un'unità</td></tr>
+<tr><td><code>gettemp(U)</code></td><td><code>requestfailed(gettemp,badvalue('gettemp(U)'))</code></td><td>una variabile non è un'unità (vedi sotto)</td></tr>
+<tr><td><code>gettemp(a,b)</code>, <code>temperatura</code></td><td><code>requestfailed(gettemp,badcontent('gettemp(U)'))</code></td><td>il contenuto non ha la forma <code>gettemp(U)</code></td></tr>
+</table>
+<p>Le domande conformi arrivano all'attore come prima. Quelle non conformi non lo raggiungono: l'attore non deve difendersi, e il cliente sa subito che cosa ha sbagliato.
+Il controllo vale per i messaggi che arrivano da fuori (TCP, WebSocket, CoAP, MQTT); i messaggi fra attori dello stesso Context non sono controllati durante l'esecuzione,
+ma dal validatore, mentre si scrive il modello.</p>
+
+<div class="nota"><b class="t">badvalue e badcontent</b>
+<code>badcontent</code>: il contenuto non si unifica con la forma dichiarata (<code>gettemp(U)</code>). <code>badvalue</code>: la forma è giusta, ma il vincolo
+<code>where</code> non è soddisfatto. L'argomento <code>'gettemp(U)'</code> ricorda al cliente la forma attesa. Le altre cause possibili sono <code>unknownmsg</code> (identificatore
+non dichiarato) e <code>badsyntax</code> (contenuto che non è un termine).</div>
+
+<h3>Una regola da scrivere con cura</h3>
+<p>La prima versione della regola era <code>unita(U) :- member(U, [celsius, fahrenheit, kelvin])</code>. Con questa regola la domanda <code>gettemp(U)</code>, che ha come
+contenuto una <i>variabile</i>, veniva accettata: in Prolog <code>member(U, [...])</code> con <code>U</code> libera non controlla, <i>sceglie</i> (unifica <code>U</code> con
+<code>celsius</code>) e riesce. L'attore rispondeva <code>temp(21.3,U)</code>. Il controllo <code>atom(U)</code>, che è vero solo per un atomo, chiude il varco.</p>
+<div class="nota"><b class="t">member e atom</b>
+<code>member(E, L)</code> è vero se <code>E</code> si unifica con un elemento della lista <code>L</code>: con <code>E</code> già noto controlla l'appartenenza, con <code>E</code>
+variabile genera gli elementi uno dopo l'altro. <code>atom(X)</code> è vero se <code>X</code> è un atomo (come <code>celsius</code>), falso se è una variabile, un numero o una
+struttura (<a href="https://www.swi-prolog.org/pldoc/man?predicate=member/2">member/2</a>, <a href="https://www.swi-prolog.org/pldoc/man?predicate=atom/1">atom/1</a>). Un vincolo
+<code>where</code> va scritto pensando a come viene <i>usato</i>: per controllare un valore, non per produrlo.</div>
+
+<h2>4. Più clienti: a ciascuno la sua risposta</h2>
+<p>Che cosa succede se più clienti chiedono la temperatura nello stesso momento? Il cliente di questo esempio (sezione 11) lo prova con cinque clienti contemporanei, ciascuno
+con la propria connessione:</p>
+<pre>cliente1 | temp(69.7,fahrenheit)  destinatario=cliente1  dopo 623 ms
+cliente2 | temp(293.9,kelvin)     destinatario=cliente2  dopo 1227 ms
+cliente3 | temp(21.0,celsius)     destinatario=cliente3  dopo 314 ms
+cliente4 | temp(69.6,fahrenheit)  destinatario=cliente4  dopo 922 ms
+cliente5 | temp(293.9,kelvin)     destinatario=cliente5  dopo 1530 ms</pre>
+<p>Si osservano quattro fatti.</p>
+<ol>
+ <li><b>Le domande sono servite una alla volta.</b> L'attore ha una sola coda e un solo flusso di controllo: mentre è nello stato <code>measure</code> per un cliente, le domande
+     degli altri restano in coda. I tempi di attesa crescono di circa 300 ms per ogni cliente servito prima.</li>
+ <li><b>L'ordine è quello di arrivo, non quello di partenza.</b> I clienti partono insieme, ma le loro domande arrivano in un ordine che dipende dalla rete e dalla
+     macchina: qui <code>cliente3</code> è stato servito per primo e <code>cliente4</code> prima di <code>cliente2</code>. L'ordine non è prevedibile, e un test non deve presupporlo.</li>
+ <li><b>Ognuno riceve il valore misurato per lui</b>, nell'unità che ha chiesto. La temperatura è letta quando la domanda viene <i>elaborata</i>, non quando arriva:
+     chi attende di più riceve un valore più recente. È ciò che chiede il requisito («il valore corrente»), ma va detto, perché la risposta può arrivare parecchio dopo la domanda.</li>
+ <li><b>Ognuno riceve la propria risposta.</b> Nel modello non c'è nulla che dica a chi rispondere: <code>replyTo gettemp</code> risponde alla domanda in corso. Abbinare
+     ogni risposta alla sua domanda (la <i>correlazione</i>) è compito dell'infrastruttura.</li>
+</ol>
+
+<h3>Chi abbina la risposta alla domanda</h3>
+<p>Quando una domanda arriva da fuori, il Context la consegna all'attore insieme alla connessione da cui è arrivata; <code>replyTo</code> invia la risposta su quella connessione.
+La correlazione quindi non dipende dal nome del mittente. Lo mostrano due prove fatte con il sistema in esecuzione:</p>
+<table>
+<tr><th>prova</th><th>esito</th></tr>
+<tr><td>tre clienti contemporanei, su tre connessioni diverse, con lo <b>stesso nome</b> <code>stessonome</code></td>
+ <td>ognuno riceve una risposta, con un valore diverso (20,0, 19,9 e 19,8 gradi), dopo 332, 626 e 930 ms</td></tr>
+<tr><td>un cliente invia <b>due domande di fila sulla stessa connessione</b>, poi legge due risposte</td>
+ <td>riceve due risposte, nell'ordine delle domande. La risposta però non riporta il numero della domanda a cui risponde (il campo <code>N</code> della risposta è un altro):
+ sulla stessa connessione, la corrispondenza è data solo dall'ordine</td></tr>
+</table>
+
+<div class="nota"><b class="t">Correlazione</b>
+In un'interazione asincrona domanda e risposta sono due messaggi distinti. La correlazione è il modo di sapere quale risposta appartiene a quale domanda. I sistemi
+distribuiti la realizzano in vari modi: una connessione dedicata a ogni domanda, l'ordine dei messaggi su una connessione, oppure un identificatore della domanda ripetuto
+nella risposta (<i>correlation id</i>; si veda lo schema <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/CorrelationIdentifier.html">Correlation Identifier</a>).</div>
+
+<h3>Con CoAP</h3>
+<p>Con CoAP ogni domanda è un PUT; il Context crea per ciascuna un attore di appoggio (<code>caoproute1</code>, <code>caoproute2</code>, ...) che la consegna a
+<code>roomtemp</code>, ne attende la risposta e la restituisce come risposta CoAP. Ogni cliente riceve comunque la sua risposta, ma <code>roomtemp</code> vede come
+mittente l'attore di appoggio, non il cliente: nel registro compare <code>gettemp(celsius) da caoproute3</code>, non <code>gettemp(celsius) da cliente3</code>.</p>
+
+<h2>5. Niente stato osservabile: il registro</h2>
+<p>In Es01 lo stato della lampada era pubblico (<code>updateResource</code>): chiunque poteva osservarlo. Qui no. Ogni domanda ha una risposta, e la risposta deve essere
+visibile <b>solo al richiedente</b>: se il servizio pubblicasse l'ultima temperatura misurata come stato osservabile, ogni osservatore vedrebbe le risposte date agli altri
+(chi ha chiesto, quando, che cosa). Per protezione, il modello non usa <code>updateResource</code>.</p>
+<p>Quello che resta è il <b>registro</b>, <code>logs/app_es02system.log</code>, che il servizio scrive e che solo chi gestisce il servizio legge:</p>
+<pre>... INFO  roomtemp - actor roomtemp in state:measure | gettemp(celsius) da cliente3 -&gt; temp(21.0,celsius)
+... INFO  roomtemp - actor roomtemp in state:measure | gettemp(fahrenheit) da cliente1 -&gt; temp(69.7,fahrenheit)
+... INFO  roomtemp - actor roomtemp in state:measure | gettemp(fahrenheit) da cliente4 -&gt; temp(69.6,fahrenheit)
+... INFO  roomtemp - actor roomtemp in state:measure | gettemp(kelvin) da cliente2 -&gt; temp(293.9,kelvin)
+... INFO  roomtemp - actor roomtemp in state:measure | gettemp(kelvin) da cliente5 -&gt; temp(293.9,kelvin)</pre>
+<p>Le domande rifiutate dal Context non compaiono: non sono mai arrivate all'attore.</p>
+<p>Il registro mostra l'ordine in cui le domande sono state servite (lo stesso dei tempi di attesa della sezione 4) e permette di verificare, a posteriori, che ognuno abbia
+ricevuto il valore misurato per lui: lo fa il test (sezione 10). Come visto in Es01, il registro non è un'interfaccia del servizio; qui è anche il posto in cui si
+trovano informazioni che l'interfaccia, per scelta, non espone.</p>
+
+<h2>6. Problemi rimandati</h2>
+<p>Un servizio così semplice solleva altre domande, che qui si elencano senza risolverle. Non riguardano il modo di interagire, ma <b>che cosa</b> il servizio deve fare:
+richiedono un'analisi dei requisiti e del problema, e decisioni da prendere con il committente prima di scrivere codice. Saranno riprese in un esempio successivo.</p>
+<table>
+<tr><th>tema</th><th>domanda</th></tr>
+<tr><td>il dominio della misurazione</td><td>Il servizio opera in un dominio applicativo, quello della misura di temperature. Conviene racchiudere la logica di dominio in un oggetto
+ (un POJO) capace di leggere i dati di un sensore reale, in prospettiva IoT, e intanto usarne una versione simulata (un <i>mock object</i>) al posto del calcolo scritto
+ nel modello?</td></tr>
+<tr><td>l'unità di misura</td><td>In parte anticipata (sezione 3): la domanda indica l'unità e la risposta la ripete. Restano domande: serve un'unità predefinita, se il cliente non
+ la indica? Le unità vanno nominate così, o con i simboli (°C, °F, K)? Chi decide l'elenco, e come si estende?</td></tr>
+<tr><td>quando è stata fatta la misura</td><td>Con più clienti la risposta può arrivare molto dopo la domanda: serve l'istante della misura nella risposta?</td></tr>
+<tr><td>precisione</td><td>Quante cifre decimali ha senso dare, rispetto alla precisione del sensore?</td></tr>
+<tr><td>sensore guasto</td><td>Che cosa risponde il servizio se la lettura non riesce? Una risposta di errore (in qak, ad esempio, <code>requestfailed</code>)?</td></tr>
+<tr><td>quale stanza</td><td>Un servizio per una stanza o per molte? In questo caso la domanda avrebbe un secondo argomento, ad esempio <code>gettemp(STANZA,U)</code>,
+ con il suo vincolo.</td></tr>
+<tr><td>chi può chiedere</td><td>Se la risposta è riservata al richiedente, chi è autorizzato a chiedere?</td></tr>
+<tr><td>molte richieste</td><td>Con molti clienti l'attesa cresce linearmente. Basta, o servono una lettura condivisa per un breve intervallo (cache) o più attori?</td></tr>
+</table>
+
+<div class="nota"><b class="t">Issue di GitHub</b>
+Domande come queste vanno registrate, discusse e chiuse con una decisione, non lasciate nella memoria di chi le ha pensate. GitHub offre per questo le <i>issue</i>:
+ogni domanda diventa una scheda del repository, con una descrizione, una discussione, delle etichette (ad esempio <code>requisiti</code>, <code>analisi</code>) e un esito,
+e può essere collegata ai commit che la risolvono (<a href="https://docs.github.com/it/issues/tracking-your-work-with-issues/about-issues">documentazione di GitHub</a>).
+Riprenderemo queste domande in questa forma.</div>
+
+<h2>7. Problema tecnologico</h2>
+<p>Una domanda e la sua risposta sopra una comunicazione asincrona, con più clienti contemporanei. Chi serve la domanda la serve quando può: la risposta deve arrivare a chi
+l'ha posta, con un valore che dipende dal momento in cui è stata elaborata. La correlazione fra domanda e risposta è fornita dall'infrastruttura; il modello non la
+nomina nemmeno. Il contenuto della domanda fa parte del contratto: va acquisito (<code>onMsg</code>) e, se arriva da fuori, verificato al confine (<code>-check</code>,
+<code>where</code>, <code>CheckRules</code>).</p>
+
+<h2>8. Problema di processo</h2>
+<p>Il contratto (che cosa si chiede, che cosa si risponde) si fissa e si verifica prima del calcolo, che qui è una riga simulata. Le domande della sezione 6 mostrano che
+anche un contratto semplice nasconde decisioni di requisiti: è meglio farle emergere da un modello eseguibile, e registrarle, che scoprirle nel codice. Il vincolo
+<code>where</code> è una di queste decisioni, scritta in forma eseguibile: chi scrive un cliente, persona o AI, non può violarla senza saperlo.</p>
+
+<h2>9. Che cosa chiedere all'AI</h2>
+<ul>
+ <li>generare dal contratto i test di una richiesta singola e di N richieste contemporanee, senza presupporre l'ordine in cui saranno servite;</li>
+ <li>dalle clausole <code>where</code> e da <code>CheckRules</code>, generare le domande che devono essere rifiutate e la causa attesa per ciascuna (<code>badvalue</code>,
+     <code>badcontent</code>); e cercare i contenuti che una regola accetta senza volerlo, come la variabile della sezione 3;</li>
+ <li>stimare dal modello il tempo di attesa dell'ultimo di N clienti (qui circa N × 300 ms) e dire quando diventa un problema;</li>
+ <li>esaminare il registro e verificare che ogni cliente abbia ricevuto una sola risposta, con il valore registrato per lui;</li>
+ <li>proporre, a partire dal modello, le domande di requisiti come quelle della sezione 6, ciascuna come testo di una issue.</li>
+</ul>
+
+<h2>10. Verifica</h2>
+<p>Il test <code>src/test/java/es02system/Es02systemTest.java</code> controlla affermazioni ricavate dal modello; ogni cliente usa una propria connessione TCP.</p>
+<table>
+<tr><th>affermazione ricavata dal modello</th><th>test</th></tr>
+<tr><td>a <code>gettemp(U)</code> il servizio risponde <code>temp(T,U)</code>, con <code>T</code> nell'intervallo atteso per l'unità <code>U</code></td><td><code>t1_unaRichiestaUnaRisposta</code></td></tr>
+<tr><td>con N clienti contemporanei ciascuno riceve una risposta indirizzata a lui</td><td rowspan="3"><code>t2_piuClientiAciascunoLaSua</code> (N = 5)</td></tr>
+<tr><td>il valore ricevuto è quello che il registro riporta per quel cliente</td></tr>
+<tr><td>le domande sono servite una alla volta: l'ultima risposta arriva dopo circa N letture</td></tr>
+<tr><td>una domanda fuori dal contratto riceve dal Context <code>requestfailed(gettemp,CAUSA)</code>, con la causa attesa</td><td><code>t3_ilContrattoEVerificatoAlConfine</code></td></tr>
+</table>
+<p>Il test non controlla l'ordine in cui i clienti sono serviti, che non è prevedibile. Esecuzione: <code>gradlew test</code>, che avvia il sistema da sé.</p>
+
+<h2>11. Un cliente alieno: CallerEs02system</h2>
+<p><code>src/main/java/callers/CallerEs02system.java</code> (<a href="https://github.com/anatali/isss27reference/blob/main/es02system/src/main/java/callers/CallerEs02system.java">sorgente</a>)
+fa le domande con il protocollo scelto, attraverso l'astrazione <code>Interaction</code> di <code>unibo.basicomm23</code> (<code>request</code>). Ha tre parti:
+<code>singola</code> (una domanda per ciascuna unità), <code>concorrenti</code> (N clienti contemporanei, ciascuno con la propria connessione, il proprio nome e un'unità a
+rotazione) ed <code>errate</code> (<code>gettemp(rankine)</code>, <code>gettemp(U)</code>, <code>gettemp(a,b)</code>, rifiutate dal Context).</p>
+<table>
+<tr><th>protocollo</th><th>come viaggiano domanda e risposta</th></tr>
+<tr><td>TCP</td><td><code>request</code> su <code>localhost:8030</code>: la domanda è una riga, la risposta un'altra riga sulla stessa connessione</td></tr>
+<tr><td>WebSocket</td><td><code>request</code> su <code>ws://localhost:8030/</code>: domanda e risposta sono due frame di testo sulla stessa connessione</td></tr>
+<tr><td>CoAP</td><td><code>request</code> come PUT sulla risorsa <code>coap://localhost:8030/ctxes02/roomtemp</code>: la risposta qak è il contenuto della risposta CoAP
+ (sezione 4, «Con CoAP»)</td></tr>
+<tr><td>MQTT</td><td>nessuno: il Context non è collegato a un broker</td></tr>
+</table>
+<p>Con tutti e tre i protocolli ogni cliente riceve la propria risposta e i tempi di attesa crescono come nella sezione 4.</p>
+<pre>java callers.CallerEs02system                          menu; singola, concorrenti (N = 5), errate
+java callers.CallerEs02system ws                       protocollo; tutte le parti
+java callers.CallerEs02system tcp errate               solo le domande errate
+java callers.CallerEs02system tcp singola              solo la domanda singola
+java callers.CallerEs02system coap concorrenti 8       solo i clienti contemporanei, N = 8</pre>
+
+<h2>12. Rilascio</h2>
+<p>Il <code>Dockerfile</code> del progetto costruisce l'immagine del Context a partire da <code>gradlew distTar</code>:
+<code>docker build -t es02system:1.0 .</code>, poi <code>docker run -d -p 8030:8030 -p 8030:8030/udp es02system:1.0</code>. Il registro resta nel container, in
+<code>/es02system-1.0/logs</code>.</p>
+
+<script>
+(function(){
+  var span = document.getElementById("liveanswer");
+  if( location.protocol.indexOf("http") !== 0 ){
+    span.textContent = "non disponibile: la scheda è aperta come file, non servita dal sistema.";
+    return;
+  }
+  /* una domanda gettemp via WebSocket: la risposta arriva sulla stessa connessione */
+  try{
+    var ws = new WebSocket("ws://" + location.host + "/");
+    ws.onopen = function(){
+      ws.send("msg(gettemp,request,es02systempage,roomtemp,gettemp(celsius),1)");
+      span.textContent = "(domanda inviata)";
+    };
+    ws.onmessage = function(e){
+      var m = /^msg\(temp,reply,[^,]*,[^,]*,(.*),\d+\)\s*$/.exec(e.data);
+      if( m ){ span.textContent = m[1]; ws.close(); }
+    };
+    ws.onerror = function(){ span.textContent = "WebSocket non disponibile"; };
+  }catch(e){ span.textContent = "errore: " + e; }
+})();
+</script>
+</body>
+</html>
